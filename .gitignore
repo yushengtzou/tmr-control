@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.log
+# kept on the robot, not in the repository
+control/certs/
+control/poses.json
+control/poses.real.json
+control/tools/recover

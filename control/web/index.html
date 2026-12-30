@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMR 控制台</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e3e6ea;
+          --ok:#1f8a4c; --warn:#b7791f; --bad:#c53030; --acc:#2b6cb0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:16px; padding:10px 18px;
+           background:#1d2330; color:#fff; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .note { color:#cbd2dc; font-size:12px; flex:1; }
+  #estop { background:var(--bad); color:#fff; border:0; border-radius:8px; padding:12px 28px; font-size:18px;
+           font-weight:700; cursor:pointer; letter-spacing:1px; }
+  #estop:active { transform:scale(.97); }
+  main { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:16px; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h2 { font-size:15px; margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+  .pill { font-size:12px; font-weight:500; padding:2px 8px; border-radius:99px; background:#eef0f3; color:var(--mute); }
+  .pill.ok { background:#e3f4ea; color:var(--ok); } .pill.bad { background:#fdeaea; color:var(--bad); }
+  .pill.warn { background:#fdf3e1; color:var(--warn); }
+  .row { display:flex; align-items:center; gap:8px; margin:6px 0; flex-wrap:wrap; }
+  .seg button { border:1px solid var(--line); background:#fff; padding:6px 12px; cursor:pointer; font-size:13px; }
+  .seg button:first-child { border-radius:6px 0 0 6px; } .seg button:last-child { border-radius:0 6px 6px 0; }
+  .seg button + button { border-left:0; }
+  .seg button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  table { width:100%; border-collapse:collapse; margin-top:6px; }
+  td { padding:3px 4px; }
+  td.v { font-variant-numeric:tabular-nums; text-align:right; width:70px; }
+  .bar { position:relative; height:8px; background:#eef0f3; border-radius:4px; }
+  .bar i { position:absolute; top:-3px; width:3px; height:14px; background:var(--ink); border-radius:2px; }
+  .bar.near i { background:var(--bad); }
+  .jog { width:34px; height:28px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer;
+         font-size:16px; user-select:none; touch-action:none; }
+  .jog.held, .pad button.held { background:var(--acc); color:#fff; }
+  .jog:disabled, .pad button:disabled { opacity:.35; cursor:not-allowed; }
+  .pad { display:grid; grid-template-columns:repeat(3, 64px); gap:6px; }
+  .pad button { height:52px; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:20px;
+                cursor:pointer; user-select:none; touch-action:none; }
+  .muted { color:var(--mute); font-size:12px; }
+  input[type=text] { border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:6px; padding:5px 10px; cursor:pointer; }
+  .btn.hold { user-select:none; touch-action:none; } .btn.held { background:var(--acc); color:#fff; }
+  ul.poses { list-style:none; padding:0; margin:6px 0; } ul.poses li { display:flex; gap:6px; align-items:center; padding:3px 0; }
+  ul.poses li span { flex:1; }
+  #msg { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); background:#1d2330; color:#fff;
+         padding:8px 14px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #msg.show { opacity:.92; }
+  .sim { background:#fdf3e1; color:var(--warn); padding:2px 8px; border-radius:6px; font-size:12px; }
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+<header>
+  <h1>TMR 控制台</h1>
+  <nav class="seg" id="tabs"><button data-p="ctl">控制</button><button data-p="cam">相機</button><button data-p="3d">3D</button></nav>
+  <span id="simtag"></span>
+  <span class="note">按住按鈕才會動，放開就停。這個停止鍵是軟體停止，<b>不能取代實體急停</b>。空白鍵＝停止。</span>
+  <button id="estop">停止</button>
+</header>
+<main id="page-ctl">
+  <section class="card" id="arm-left"></section>
+  <section class="card" id="arm-right"></section>
+  <section class="card" id="base"></section>
+  <section class="card" id="spine"></section>
+  <section class="card" id="lidar"></section>
+</main>
+<main id="page-3d" style="display:none">
+  <section class="card" id="view3d" style="grid-column:1/-1"></section>
+</main>
+<main id="page-cam" style="display:none">
+  <section class="card" id="cam" style="grid-column:1/-1"></section>
+</main>
+<div id="msg"></div>
+<script>
+const ARMS = [["left", "左手臂", "172.16.16.12"], ["right", "右手臂", "172.16.16.11"]];
+let S = null;            // last /api/state
+let held = null;         // {timer, el}
+const speed = { left: 0.10, right: 0.10, base: 0.10 };
+const cspeed = { left: 0.03, right: 0.03 };
+
+function toast(t) { const m = document.getElementById("msg"); m.textContent = t; m.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.remove("show"), 2500); }
+async function post(path, body) {
+  try { const r = await fetch(path, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{}) });
+        const j = await r.json(); if (!j.ok) toast(j.msg); return j; }
+  catch (e) { toast("伺服器沒有回應"); return { ok:false }; }
+}
+const deg = r => (r * 180 / Math.PI).toFixed(1) + "°";
+
+// ---------- hold-to-run
+function startHold(el, path, body, stopBody) {
+  endHold();
+  el.classList.add("held");
+  const send = () => post(path, body);
+  send();
+  held = { el, stopBody, timer: setInterval(send, 100) };
+}
+function endHold() {
+  if (!held) return;
+  clearInterval(held.timer); held.el.classList.remove("held");
+  post("/api/stop", held.stopBody); held = null;
+}
+function bindHold(el, path, bodyFn, stopBody) {
+  el.addEventListener("pointerdown", e => { if (el.disabled) return; e.preventDefault(); el.setPointerCapture(e.pointerId); startHold(el, path, bodyFn(), stopBody); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(ev, endHold);
+}
+window.addEventListener("blur", endHold);
+document.addEventListener("visibilitychange", () => { if (document.hidden) endHold(); });
+document.getElementById("estop").onclick = () => { endHold(); post("/api/stop", { all: true }); toast("已停止"); };
+document.addEventListener("keydown", e => { if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); endHold(); post("/api/stop", { all: true }); toast("已停止"); } });
+
+// ---------- build
+function buildArm(id, title, ip) {
+  const c = document.getElementById("arm-" + id);
+  let rows = "";
+  for (let j = 0; j < 7; j++) rows += `<tr><td>J${j+1}</td>
+      <td><button class="jog" data-j="${j}" data-d="-1">−</button></td>
+      <td style="width:100%"><div class="bar" id="${id}-bar${j}"><i></i></div></td>
+      <td><button class="jog" data-j="${j}" data-d="1">+</button></td>
+      <td class="v" id="${id}-q${j}">–</td></tr>`;
+  c.innerHTML = `<h2>${title} <span class="muted">${ip}</span> <span class="pill" id="${id}-conn">–</span> <span class="pill" id="${id}-fci">FCI –</span></h2>
+  <div class="muted">外力估計（手臂基座座標）：<b id="${id}-fext">–</b>　指令準時率：<b id="${id}-rate">–</b></div>
+    <div class="row"><span class="muted">模式</span>
+      <div class="seg" id="${id}-mode">
+        <button data-m="off">關閉</button><button data-m="hold">保持（可點動）</button><button data-m="guide">手拉教導</button>
+      </div> <button class="btn" id="${id}-rec">恢復</button></div>
+    <div id="${id}-fault" style="display:none;background:#fdeaea;color:#b00020;padding:8px 10px;border-radius:8px;margin:6px 0"></div>
+    <div class="row"><span class="muted">點動速度</span>
+      <input type="range" min="0.02" max="0.30" step="0.01" value="0.10" id="${id}-spd"><span id="${id}-spdv" class="muted">0.10 rad/s</span></div>
+    <table>${rows}</table>
+    <div class="row" style="margin-top:10px"><b>直線點動</b><span class="muted">（法蘭，底盤座標：X 前、Y 左、Z 上）</span></div>
+    <div class="row"><span class="muted">直線速度</span>
+      <input type="range" min="0.01" max="0.10" step="0.01" value="0.03" id="${id}-cspd"><span id="${id}-cspdv" class="muted">0.03 m/s</span></div>
+    <div class="row" id="${id}-cart">${["X","Y","Z","Rx","Ry","Rz"].map((n,i)=>`<button class="jog cj" data-a="${i}" data-d="-1">${n}−</button><button class="jog cj" data-a="${i}" data-d="1">${n}+</button>`).join(" ")}</div>
+    <div class="muted">位置 <b id="${id}-tcp">–</b>　兩臂中心線距離 <b id="${id}-gap">–</b>　<span id="${id}-note" style="color:#c00"></span></div>
+    <div class="row" style="margin-top:10px"><b>姿勢</b>
+      <input type="text" id="${id}-pname" placeholder="名稱" size="12"><button class="btn" id="${id}-psave">存目前姿勢</button></div>
+    <ul class="poses" id="${id}-poses"></ul>
+    <div class="muted">「按住前往」：按住時手臂會以上方滑桿的速度（最高 0.3 rad/s）移向該姿勢，放開即停。</div>`;
+  c.querySelectorAll("#" + id + "-mode button").forEach(b => b.onclick = async () => {
+    const j = await post("/api/mode", { arm:id, mode:b.dataset.m }); if (j.ok) toast(title + "：" + b.textContent); });
+  c.querySelector("#" + id + "-rec").onclick = async () => {
+    toast(title + "：恢復中…"); const j = await post("/api/recover", { arm:id }); if (j.ok) toast(title + "：" + j.msg); };
+  const spd = c.querySelector("#" + id + "-spd");
+  spd.oninput = () => { speed[id] = +spd.value; c.querySelector("#" + id + "-spdv").textContent = (+spd.value).toFixed(2) + " rad/s"; };
+  const cspd = c.querySelector("#" + id + "-cspd");
+  cspd.oninput = () => { cspeed[id] = +cspd.value; c.querySelector("#" + id + "-cspdv").textContent = (+cspd.value).toFixed(2) + " m/s"; };
+  c.querySelectorAll(".cj").forEach(b => bindHold(b, "/api/cart",
+    () => ({ arm:id, axis:+b.dataset.a, dir:+b.dataset.d, speed:cspeed[id] }), { arm:id }));
+  c.querySelectorAll(".jog:not(.cj)").forEach(b => bindHold(b, "/api/jog",
+    () => ({ arm:id, joint:+b.dataset.j, dir:+b.dataset.d, speed:speed[id] }), { arm:id }));
+  c.querySelector("#" + id + "-psave").onclick = async () => {
+    const n = c.querySelector("#" + id + "-pname");
+    const j = await post("/api/pose/save", { arm:id, name:n.value }); if (j.ok) { toast("已儲存 " + n.value); n.value = ""; } };
+}
+// Ego-view camera: served by a separate process (camera.py, port 8081) so it cannot affect the arm controls.
+// Lidar top view: served by lidar.py (port 8082). Display only, not a safety function.
+function buildLidar() {
+  const c = document.getElementById("lidar"), url = `http://${location.hostname}:8082/scan`;
+  c.innerHTML = `<h2>光達（俯視） <span class="pill" id="ld-st">–</span></h2>
+    <div class="row"><span>範圍</span><div class="seg" id="ld-range"><button data-r="2">2 m</button><button data-r="4" class="on">4 m</button><button data-r="8">8 m</button><button data-r="15">15 m</button></div>
+      <span id="ld-near" style="font-variant-numeric:tabular-nums"></span></div>
+    <canvas id="ld-cv" width="520" height="520" style="width:100%;max-width:520px;background:#10141c;border-radius:8px"></canvas>
+    <div class="muted">上方＝車頭（+X），左方＝+Y。十字＝座標原點 base_link（四輪中心、地面）。<span style="color:#4fc3f7">■</span> 前光達 <span style="color:#ffb74d">■</span> 後光達 ● 最近障礙。只供顯示，<b>不是安全功能</b>，不會自動停車。掃描高度約 19 cm，看不到更高或更低的東西。</div>`;
+  let range = 4, data = null;
+  c.querySelectorAll("#ld-range button").forEach(b => b.onclick = () => { range = +b.dataset.r;
+    c.querySelectorAll("#ld-range button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  const cv = c.querySelector("#ld-cv"), g = cv.getContext("2d");
+  const draw = () => {
+    const W = cv.width, k = W / 2 / range, cx = W / 2, cy = W / 2, P = (x, y) => [cx - y * k, cy - x * k];
+    g.fillStyle = "#10141c"; g.fillRect(0, 0, W, W);
+    g.strokeStyle = "#2a3242"; g.fillStyle = "#5b6678"; g.font = "11px sans-serif"; g.lineWidth = 1;
+    const ring = range <= 2 ? 0.5 : (range <= 4 ? 1 : (range <= 8 ? 2 : 5));
+    for (let r = ring; r <= range * 1.5; r += ring) { g.beginPath(); g.arc(cx, cy, r * k, 0, 7); g.stroke(); g.fillText(r + " m", cx + 3, cy - r * k - 2); }
+    if (!data) return;
+    const [hl, hw] = data.outline;
+    g.fillStyle = "#3a4458"; g.strokeStyle = "#8f9bb3"; let [x0, y0] = P(hl, hw); g.fillRect(x0, y0, 2 * hw * k, 2 * hl * k); g.strokeRect(x0, y0, 2 * hw * k, 2 * hl * k);
+    g.fillStyle = "#8f9bb3"; g.beginPath(); let a = P(hl + 0.12, 0), b1 = P(hl, 0.1), b2 = P(hl, -0.1); g.moveTo(...a); g.lineTo(...b1); g.lineTo(...b2); g.fill();   // heading arrow
+    for (const [ax, ay] of [[0.442, 0.05], [0.442, -0.05]]) { const [px, py] = P(ax, ay); g.fillStyle = "#c792ea"; g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill(); }   // arm bases
+    g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke();                    // origin
+    for (const [name, col] of [["front", "#4fc3f7"], ["rear", "#ffb74d"]]) {
+      const L = data.lidars[name]; if (!L || !L.ok) continue;
+      g.fillStyle = col; for (const [x, y] of L.pts) { const [px, py] = P(x, y); if (px >= 0 && px < W && py >= 0 && py < W) g.fillRect(px - 1, py - 1, 2, 2); }
+    }
+    if (data.nearest) { const [px, py] = P(data.nearest.x, data.nearest.y); g.strokeStyle = "#ff5252"; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 6, 0, 7); g.stroke(); }
+  };
+  const poll = async () => {
+    if (document.getElementById("page-ctl").style.display === "none") return;
+    try {
+      data = await (await fetch(url, { cache: "no-store" })).json();
+      const ok = ["front", "rear"].filter(n => data.lidars[n].ok).length;
+      pill(document.getElementById("ld-st"), ok === 2 ? "前後都有資料" : (ok ? "只有一顆有資料" : "沒有資料"), ok === 2 ? "ok" : (ok ? "warn" : "bad"));
+      const n = data.nearest, el = document.getElementById("ld-near");
+      el.textContent = n ? `最近障礙 ${n.dist.toFixed(2)} m（${n.x >= 0 ? "前" : "後"} ${Math.abs(n.x).toFixed(2)}，${n.y >= 0 ? "左" : "右"} ${Math.abs(n.y).toFixed(2)}）` : "";
+      el.style.color = n && n.dist < 0.3 ? "var(--bad)" : (n && n.dist < 0.6 ? "var(--warn)" : "");
+    } catch (e) { data = null; pill(document.getElementById("ld-st"), "光達程式未啟動", "bad"); }
+    draw();
+  };
+  draw(); setInterval(poll, 200);
+}
+// 3D view: robot model (URDF collision shapes placed by the server's forward kinematics), estimated external
+// load arrows, depth point clouds and lidar. Rendering is in the module script at the end of the page.
+let view3dVisible = false;
+function build3D() {
+  document.getElementById("view3d").innerHTML = `<h2>3D 空間 <span class="pill" id="v3-st">–</span>
+      <label style="font-weight:400;font-size:13px"><input type="checkbox" id="v3-robot" checked> 機器人</label>
+      <label style="font-weight:400;font-size:13px"><input type="checkbox" id="v3-force" checked> 受力箭頭</label>
+      <label style="font-weight:400;font-size:13px"><input type="checkbox" id="v3-cloud"> 深度點雲</label>
+      <label style="font-weight:400;font-size:13px"><input type="checkbox" id="v3-lidar" checked> 光達</label>
+      <label style="font-weight:400;font-size:13px"><input type="checkbox" id="v3-rho" checked> Rho 預測</label>
+      <button class="btn" id="v3-top">俯視</button><button class="btn" id="v3-iso">斜視</button><button class="btn" id="v3-front">正面</button></h2>
+    <div id="v3-box" style="width:100%;border-radius:8px;overflow:hidden;background:#0c1017"></div>
+    <div class="row"><b>Rho 影子模式</b><input type="text" id="v3-task" placeholder="給模型的英文指令，例如 pick up the cup" style="flex:1;min-width:260px"><button class="btn" id="v3-task-set">設定指令</button><span id="v3-rho-txt" class="muted"></span></div>
+    <div class="muted"><span style="color:#40c4ff">藍線</span>＝模型預測的左手法蘭軌跡，<span style="color:#ffee58">黃線</span>＝右手，圓球是終點（接下來約 1.7 秒、50 步）。<b>只畫出來，不會送給手臂。</b>模型看到的是 Spine 上那台 D435；兩個手腕視角沒有相機，送的是全黑畫面，所以預測不代表它在這台機器上真的會做對。</div>
+    <div id="v3-force-txt" style="font-variant-numeric:tabular-nums;margin:6px 0"></div>
+    <div class="muted">拖曳＝旋轉，滾輪＝縮放，右鍵拖曳＝平移。原點＝base_link（四輪中心、地面）；<span style="color:#ff5252">X 紅＝前</span>、<span style="color:#69f0ae">Y 綠＝左</span>、<span style="color:#448aff">Z 藍＝上</span>，地面格線 1 m。
+      模型是 URDF 的碰撞外形（簡化過），手臂姿態和 Spine 高度是實測值；<b>實際裝的工具不在模型裡</b>。<br>
+      <span style="color:#ffa726">橘色箭頭</span>＝法蘭上的估計外力（10 N 畫 10 cm）；<span style="color:#f06292">粉紅箭頭</span>＝各關節的估計外部力矩，沿關節軸（右手定則，10 Nm 畫 20 cm）。
+      這是用「量到的關節力矩 − 模型算的手臂自重」估出來的，<b>沒裝進模型的工具重量、移動時的摩擦和加速度都會算成外力</b>。只供顯示，不是安全功能。</div>`;
+}
+// Cameras live on their own tab; streams are only open while that tab is shown.
+let camVisible = false; const camApplies = [];
+function showPage(p) {
+  for (const k of ["ctl", "cam", "3d"]) document.getElementById("page-" + k).style.display = k === p ? "grid" : "none";
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
+  camVisible = p === "cam"; camApplies.forEach(f => f()); view3dVisible = p === "3d";
+}
+function buildCam() {
+  const c = document.getElementById("cam"), url = `http://${location.hostname}:8081`;
+  c.innerHTML = `<h2>相機 <span class="muted">有勾選才會開啟；離開這個分頁會自動關閉串流</span> <span class="pill" id="cam-st">–</span>
+      <label style="font-weight:400;font-size:13px"><input type="checkbox" id="cam-depth" checked> 顯示深度</label>
+      <span class="muted">深度色階：紅＝近（0.2 m）→ 藍＝遠（4 m），黑＝量不到；十字是畫面中心的距離</span></h2>
+    <div id="cam-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:12px"></div>`;
+  const grid = c.querySelector("#cam-grid"), tiles = {};
+  const add = cam => {
+    const t = document.createElement("div");
+    t.innerHTML = `<div class="row"><label><input type="checkbox"> <b></b></label> <span class="pill">–</span></div>
+      <div class="muted" style="min-height:1.2em"></div>
+      <div style="display:flex;gap:6px"><img class="rgb" alt="彩色影像" style="flex:1;min-width:0;border-radius:8px;background:#111;display:none">
+      <img class="dep" alt="深度影像" style="flex:1;min-width:0;border-radius:8px;background:#111;display:none"></div>`;
+    t.querySelector("b").textContent = cam.label;
+    const on = t.querySelector("input"), img = t.querySelector("img.rgb"), dimg = t.querySelector("img.dep"), dOn = document.getElementById("cam-depth");
+    const apply = () => { if (on.checked && camVisible) { if (!img.getAttribute("src")) img.src = `${url}/stream/${cam.id}.mjpg?t=${Date.now()}`; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+      if (on.checked && camVisible && dOn.checked && cam.has_depth) { if (!dimg.getAttribute("src")) dimg.src = `${url}/stream/${cam.id}.depth.mjpg?t=${Date.now()}`; dimg.style.display = "block"; } else { dimg.removeAttribute("src"); dimg.style.display = "none"; } };
+    dOn.addEventListener("change", apply); dimg.onerror = () => { dimg.removeAttribute("src"); if (on.checked) setTimeout(apply, 2000); };
+    on.onchange = apply; img.onerror = () => { img.removeAttribute("src"); if (on.checked) setTimeout(apply, 2000); };
+    on.checked = true; camApplies.push(apply); apply();
+    grid.appendChild(t); tiles[cam.id] = t;
+  };
+  const poll = async () => {
+    try {
+      const s = await (await fetch(url + "/status", { cache: "no-store" })).json();
+      pill(document.getElementById("cam-st"), `找到 ${s.cameras.length} 台`, s.cameras.length ? "ok" : "bad");
+      for (const cam of s.cameras) {
+        if (!tiles[cam.id]) add(cam);
+        const t = tiles[cam.id];
+        t.querySelector("b").textContent = cam.label;
+        pill(t.querySelector(".pill"), cam.state === "streaming" ? "串流中" : (cam.state === "idle" ? "待機" : "異常"), cam.state === "streaming" ? "ok" : (cam.state === "idle" ? "" : "bad"));
+        t.querySelector(".muted").textContent = cam.error ? cam.error : `${cam.mode.replace(/x(\d+)$/, " @$1")}，實際 ${cam.fps} fps，USB ${cam.usb_mbps === "480" ? "2" : "3"}` + (cam.depth && cam.depth.state === "streaming" ? `｜深度 ${cam.depth.fps} fps，中心 ${cam.depth.centre_m ? cam.depth.centre_m.toFixed(2) + " m" : "–"}，有效 ${cam.depth.valid_pct}%` : (cam.depth && cam.depth.error ? "｜深度：" + cam.depth.error : ""));
+      }
+    } catch (e) { pill(document.getElementById("cam-st"), "相機程式未啟動", "bad"); }
+  };
+  poll(); setInterval(poll, 2000);
+}
+function buildSpine() {
+  const c = document.getElementById("spine");
+  c.innerHTML = `<h2>Spine（升降） <span class="muted">172.16.16.10</span> <span class="pill" id="sp-st">–</span> <span class="pill" id="sp-mv" style="display:none">移動中</span></h2>
+    <div class="row"><span class="muted">高度</span> <b id="sp-pos" style="font-size:20px">–</b>
+      <div class="bar" style="flex:1"><i id="sp-bar"></i></div> <span class="muted" id="sp-lim"></span></div>
+    <div class="row"><button class="btn" id="sp-on">開啟</button><button class="btn" id="sp-off">關閉</button><button class="btn" id="sp-reset">清除故障</button>
+      <button class="btn" id="sp-stop" style="background:#c62828;color:#fff">Spine 急停</button></div>
+    <div class="row"><span class="muted">速度</span>
+      <input type="range" min="5" max="50" step="5" value="20" id="sp-spd"><span id="sp-spdv" class="muted">20 mm/s</span></div>
+    <div class="row"><span class="muted">點一下走一段</span>
+      ${[-50,-10,10,50].map(d => `<button class="btn sp-step" data-d="${d}">${d > 0 ? "升" : "降"} ${Math.abs(d)} mm</button>`).join(" ")}</div>
+    <div class="row"><span class="muted">前往高度</span>
+      <input type="number" id="sp-tgt" min="0" max="770" step="1" size="5" style="width:90px"> mm <button class="btn" id="sp-go">前往</button></div>
+    <div class="muted">兩支手臂、胸口和上方相機都會跟著升降。每按一次只走固定距離；「前往」會一路走到指定高度，中途要停請按「Spine 急停」或上方紅色停止鍵（急停後要再按「開啟」）。<span id="sp-err" style="color:#c00"></span></div>`;
+  const spd = c.querySelector("#sp-spd"); let v = 20;
+  spd.oninput = () => { v = +spd.value; c.querySelector("#sp-spdv").textContent = v + " mm/s"; };
+  const call = async (body, okText) => { const j = await post("/api/spine", body); if (j.ok) toast(okText || j.msg); };
+  c.querySelector("#sp-on").onclick = () => call({ action:"on" }, "Spine 已開啟");
+  c.querySelector("#sp-off").onclick = () => call({ action:"off" }, "Spine 已關閉");
+  c.querySelector("#sp-reset").onclick = () => call({ action:"reset" }, "已送出清除故障");
+  c.querySelector("#sp-stop").onclick = () => call({ action:"stop" });
+  c.querySelectorAll(".sp-step").forEach(b => b.onclick = () => call({ action:"step", delta:+b.dataset.d, velocity:v }));
+  c.querySelector("#sp-go").onclick = () => { const t = c.querySelector("#sp-tgt").value; if (t === "") return toast("請輸入高度"); call({ action:"move", position:+t, velocity:v }); };
+}
+function renderSpine() {
+  const s = S.spine; if (!s) return;
+  const on = s.state === "SwitchedOn", bad = !s.ok || s.state === "Fault" || s.state === "FaultReactionActive";
+  pill(document.getElementById("sp-st"), s.ok ? s.state : "連不到", bad ? "bad" : (on ? "ok" : ""));
+  document.getElementById("sp-mv").style.display = s.moving ? "" : "none";
+  document.getElementById("sp-pos").textContent = s.pos == null ? "–" : s.pos + " mm" + (s.target != null ? " → " + s.target : "");
+  document.getElementById("sp-lim").textContent = `${s.lo}–${s.hi} mm`;
+  if (s.pos != null) document.getElementById("sp-bar").style.left = Math.max(0, Math.min(100, (s.pos - s.lo) / (s.hi - s.lo) * 100)) + "%";
+  document.getElementById("sp-err").textContent = s.error ? "　錯誤：" + s.error : "";
+  document.querySelectorAll("#spine .sp-step, #sp-go").forEach(b => b.disabled = !on || s.moving);
+  document.getElementById("sp-on").disabled = on; document.getElementById("sp-off").disabled = !on || s.moving;
+}
+function buildBase() {
+  const c = document.getElementById("base");
+  c.innerHTML = `<h2>底盤 <span class="muted">172.16.16.10</span> <span class="pill" id="wheels">輪子 –</span></h2>
+    <div class="row"><span class="muted">速度</span>
+      <input type="range" min="0.03" max="0.20" step="0.01" value="0.10" id="base-spd"><span id="base-spdv" class="muted">0.10 m/s</span></div>
+    <div class="pad">
+      <button data-v="1,1,0">↖</button><button data-v="1,0,0">↑</button><button data-v="1,-1,0">↗</button>
+      <button data-v="0,1,0">←</button><button data-v="0,0,0" disabled>·</button><button data-v="0,-1,0">→</button>
+      <button data-v="0,0,1">⟲</button><button data-v="-1,0,0">↓</button><button data-v="0,0,-1">⟳</button>
+    </div>
+    <p class="muted">需要 <code>gamepad_demo</code>（swerve_drive_controller）在跑，且兩個輪子是 Drive。旋轉速度＝速度 × 2 rad/s。手把和這裡同時下指令時，以最後收到的為準。</p>`;
+  const spd = c.querySelector("#base-spd");
+  spd.oninput = () => { speed.base = +spd.value; c.querySelector("#base-spdv").textContent = (+spd.value).toFixed(2) + " m/s"; };
+  c.querySelectorAll(".pad button").forEach(b => {
+    const [x, y, w] = b.dataset.v.split(",").map(Number);
+    bindHold(b, "/api/base", () => ({ vx:x * speed.base, vy:y * speed.base, wz:w * speed.base * 2 }), {});
+  });
+}
+ARMS.forEach(a => buildArm(...a)); buildBase(); buildSpine(); buildLidar(); build3D(); buildCam();
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showPage(b.dataset.p));
+window.addEventListener("hashchange", () => showPage(["#cam", "#3d"].includes(location.hash) ? location.hash.slice(1) : "ctl"));
+showPage(["#cam", "#3d"].includes(location.hash) ? location.hash.slice(1) : "ctl");
+
+// ---------- render
+function pill(el, text, cls) { el.textContent = text; el.className = "pill " + (cls || ""); }
+function render() {
+  renderSpine();
+  document.getElementById("simtag").innerHTML = S.sim ? '<span class="sim">模擬模式（fake hardware）</span>' : "";
+  for (const [id, title] of ARMS) {
+    const a = S.arms[id];
+    pill(document.getElementById(id + "-conn"), a.connected ? (a.moving ? "移動中" : "已連線") : "未連線", a.connected ? (a.moving ? "warn" : "ok") : "bad");
+    pill(document.getElementById(id + "-fci"), "FCI " + a.fci, a.fci === "Active" ? "ok" : "bad");
+    document.getElementById(id + "-rate").textContent = (a.rate == null) ? "–" : (a.robot_mode === 2 ? a.rate.toFixed(2) : "（未在控制中）");
+    document.getElementById(id + "-tcp").textContent = a.tcp ? `x ${a.tcp.pos[0].toFixed(3)}  y ${a.tcp.pos[1].toFixed(3)}  z ${a.tcp.pos[2].toFixed(3)} m` : (S.ik_ok ? "–" : "IK 未載入");
+    document.getElementById(id + "-gap").textContent = a.ik ? a.ik.gap.toFixed(2) + " m" : "–";
+    document.getElementById(id + "-note").textContent = a.note || "";
+    document.getElementById(id + "-fext").textContent = a.f_ext ? `${Math.hypot(...a.f_ext).toFixed(1)} N  (x ${a.f_ext[0].toFixed(1)}, y ${a.f_ext[1].toFixed(1)}, z ${a.f_ext[2].toFixed(1)})` : "–";
+    document.querySelectorAll("#" + id + "-mode button").forEach(b => b.classList.toggle("on", b.dataset.m === a.mode));
+    const fb = document.getElementById(id + "-fault");
+    fb.style.display = a.fault ? "block" : "none";
+    fb.textContent = a.fault ? "⚠ " + a.fault + "。手臂現在不受控制，按「恢復」清除錯誤，再重新切到「保持」。" : "";
+    const canJog = a.connected && a.mode === "hold";
+    document.querySelectorAll("#arm-" + id + " .jog").forEach(b => b.disabled = !canJog);
+    document.querySelectorAll("#" + id + "-cart .cj").forEach(b => b.disabled = !canJog || !S.ik_ok);
+    for (let j = 0; j < 7; j++) {
+      const v = document.getElementById(`${id}-q${j}`), bar = document.getElementById(`${id}-bar${j}`);
+      if (!a.q) { v.textContent = "–"; continue; }
+      const [lo, hi] = S.limits[j], q = a.q[j];
+      v.textContent = deg(q);
+      bar.firstElementChild.style.left = `calc(${(100 * (q - lo) / (hi - lo)).toFixed(1)}% - 1px)`;
+      bar.classList.toggle("near", q < lo + S.margin + 0.05 || q > hi - S.margin - 0.05);
+    }
+    const ul = document.getElementById(id + "-poses"), names = Object.keys(a.poses);
+    const key = names.join("|") + canJog;
+    if (ul.dataset.k !== key) {
+      ul.dataset.k = key; ul.innerHTML = names.length ? "" : '<li class="muted">還沒有儲存的姿勢</li>';
+      for (const n of names) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span></span><button class="btn hold">按住前往</button><button class="btn">刪除</button>`;
+        li.firstChild.textContent = n;
+        const [go, del] = li.querySelectorAll("button");
+        go.disabled = !canJog;
+        bindHold(go, "/api/goto", () => ({ arm:id, pose:n, speed:speed[id] }), { arm:id });
+        del.onclick = () => { if (confirm(`刪除姿勢「${n}」？`)) post("/api/pose/delete", { arm:id, name:n }); };
+        ul.appendChild(li);
+      }
+    }
+  }
+  const w = S.base.wheels, ok = w[0] === "Drive" && w[1] === "Drive";
+  pill(document.getElementById("wheels"), `輪子 ${w[0] ?? "?"} / ${w[1] ?? "?"}`, ok ? "ok" : "bad");
+}
+async function poll() {
+  try { const r = await fetch("/api/state", { cache:"no-store" }); S = await r.json(); render(); }
+  catch (e) { document.querySelectorAll(".pill").forEach(p => { if (p.id.endsWith("conn")) pill(p, "伺服器斷線", "bad"); }); }
+  setTimeout(poll, 150);
+}
+poll();
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "/vendor/OrbitControls.js";
+import { STLLoader } from "/vendor/STLLoader.js";
+const box = document.getElementById("v3-box"), H = location.hostname, $ = id => document.getElementById(id);
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); box.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0c1017);
+const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 100); cam.up.set(0, 0, 1);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0.2, 0, 0.7);
+const draw = () => renderer.render(scene, cam);
+const setView = (x, y, z) => { cam.position.set(x, y, z); ctl.update(); draw(); };
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(-2, 3, 5); scene.add(dl);
+const grid = new THREE.GridHelper(16, 16, 0x33415a, 0x1d2634); grid.rotateX(Math.PI / 2); scene.add(grid);
+scene.add(new THREE.AxesHelper(0.5));
+const robot = new THREE.Group(), forces = new THREE.Group(); scene.add(robot, forces);
+const parts = {};
+const colour = o => /fr3v2/.test(o.name) ? 0xe8eaed : (/spine|head|mount|cover/.test(o.name) ? 0x9aa4b5 : 0x56627a);
+ctl.addEventListener("change", draw);
+const resize = () => { const w = box.clientWidth || 900, h = Math.round(Math.min(w * 0.6, innerHeight * 0.72)); renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); };
+addEventListener("resize", resize);
+$("v3-top").onclick = () => { ctl.target.set(0.2, 0, 0); setView(0.199, 0, 7); };
+$("v3-iso").onclick = () => { ctl.target.set(0.2, 0, 0.7); setView(-2.2, -2.4, 2.2); };
+$("v3-front").onclick = () => { ctl.target.set(0.2, 0, 0.8); setView(3.6, 0, 1.2); };
+(async () => {                                              // robot bodies
+  try {
+    const m = await (await fetch("/api/scene/model")).json(); if (!m.ok) throw new Error(m.msg);
+    const stl = new STLLoader();
+    await Promise.all(m.objects.filter(o => !/hand|finger/.test(o.name)).map(async o => {
+      let geo;
+      if (o.kind === "mesh") { geo = await stl.loadAsync(`/mesh/${o.i}.stl`); geo.scale(...o.scale); geo.computeVertexNormals(); }
+      else if (o.kind === "box") geo = new THREE.BoxGeometry(...o.size);
+      else if (o.kind === "cylinder") { geo = new THREE.CylinderGeometry(o.radius, o.radius, o.length, 24); geo.rotateX(Math.PI / 2); }
+      else if (o.kind === "sphere") geo = new THREE.SphereGeometry(o.radius, 16, 12);
+      else return;
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colour(o), roughness: 0.6, metalness: 0.1 }));
+      parts[o.i] = mesh; robot.add(mesh);
+    }));
+  } catch (e) { pill($("v3-st"), "模型載入失敗：" + e.message, "bad"); }
+})();
+const arrow = col => { const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 0.1, col, 0.06, 0.035); a.visible = false; forces.add(a); return a; };
+const A = {}; for (const s of ["left", "right"]) A[s] = { f: arrow(0xffa726), j: Array.from({ length: 7 }, () => arrow(0xf06292)) };
+const setArrow = (a, p, v, scale, min) => { const n = Math.hypot(...v); a.visible = n >= min; if (!a.visible) return; a.position.set(...p); a.setDirection(new THREE.Vector3(...v).normalize()); const L = Math.max(0.03, n * scale); a.setLength(L, Math.min(0.08, L * 0.4), Math.min(0.045, L * 0.25)); };
+const rhoLine = col => { const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: col })); const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshBasicMaterial({ color: col })); l.visible = e.visible = false; scene.add(l, e); return { l, e }; };
+const R = { left: rhoLine(0x40c4ff), right: rhoLine(0xffee58) };
+$("v3-task-set").onclick = async () => { await post("/api/rho/task", { task: $("v3-task").value }); };
+const layer = size => { const p = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size, vertexColors: true, sizeAttenuation: true })); p.visible = false; scene.add(p); return p; };
+const cloudPts = layer(0.035), lidarPts = layer(0.03);
+const fill = (pts, arr, colFn) => { const pos = new Float32Array(arr.length * 3), col = new Float32Array(arr.length * 3), c = new THREE.Color();
+  arr.forEach((p, i) => { pos.set(p, i * 3); colFn(c, p); col.set([c.r, c.g, c.b], i * 3); });
+  pts.geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3)); pts.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); pts.geometry.computeBoundingSphere(); };
+let first = true, tick = 0, busy = false;
+const poll = async () => {
+  if (!view3dVisible || busy) return;
+  busy = true;
+  if (first) { first = false; resize(); $("v3-iso").onclick(); }
+  tick++;
+  try {
+    const s = await (await fetch("/api/scene", { cache: "no-store" })).json();
+    if (s.ok) {
+      for (const i in s.poses) { const m = parts[i]; if (!m) continue; const p = s.poses[i]; m.position.set(p[0], p[1], p[2]); m.quaternion.set(p[3], p[4], p[5], p[6]); }
+      robot.visible = $("v3-robot").checked; forces.visible = $("v3-force").checked;
+      const live = Object.values(s.live).filter(Boolean).length, txt = [];
+      for (const side of ["left", "right"]) {
+        const a = s.arms[side], name = side === "left" ? "左手" : "右手";
+        if (!a) { A[side].f.visible = false; A[side].j.forEach(x => x.visible = false); txt.push(`${name}：沒有力矩資料`); continue; }
+        setArrow(A[side].f, a.flange, a.force, 0.01, 2);
+        a.joints.forEach((j, k) => setArrow(A[side].j[k], j.p, j.axis.map(v => v * j.tau), 0.02, 1));
+        txt.push(`${name}：法蘭估計外力 ${Math.hypot(...a.force).toFixed(1)} N（前 ${a.force[0].toFixed(1)}，左 ${a.force[1].toFixed(1)}，上 ${a.force[2].toFixed(1)}）｜關節外部力矩 [${a.tau_ext.map(v => v.toFixed(1)).join(", ")}] Nm`);
+      }
+      $("v3-force-txt").innerHTML = txt.join("<br>");
+      const rho = s.rho || {}, show = $("v3-rho").checked && rho.paths;
+      for (const side of ["left", "right"]) { const o = R[side], pts = show ? rho.paths[side] : null; o.l.visible = o.e.visible = !!pts; if (!pts) continue;
+        o.l.geometry.setFromPoints(pts.map(p => new THREE.Vector3(...p))); o.e.position.set(...pts[pts.length - 1]); }
+      if (document.activeElement !== $("v3-task") && !$("v3-task").value && rho.task) $("v3-task").value = rho.task;
+      const mv = side => { const p = rho.paths && rho.paths[side]; return p ? (Math.hypot(...p[p.length - 1].map((v, i) => v - p[0][i])) * 100).toFixed(1) : "–"; };
+      $("v3-rho-txt").textContent = rho.age == null ? "尚未收到預測（L40S 上的影子程式沒在跑）" : (rho.age > 10 ? `預測已停止（${rho.age} 秒前）` : `指令「${rho.task}」｜推論 ${rho.ms} ms｜預測位移 左 ${mv("left")} cm、右 ${mv("right")} cm`);
+      pill($("v3-st"), live === 2 ? `手臂姿態即時，Spine ${s.spine == null ? "未知" : (s.spine * 1000).toFixed(0) + " mm"}` : "手臂未連線：畫的不是實際姿態", live === 2 ? "ok" : "warn");
+    } else pill($("v3-st"), "場景不可用：" + s.msg, "bad");
+  } catch (e) { pill($("v3-st"), "介面伺服器沒有回應", "bad"); }
+  if (tick % 5 === 1) {                                     // slower layers, 2 Hz
+    try { if ($("v3-cloud").checked) { const c = await (await fetch(`http://${H}:8081/cloud`, { cache: "no-store" })).json();
+        fill(cloudPts, Object.values(c.cameras).flatMap(x => x.pts), (col, p) => col.setHSL(Math.max(0, Math.min(0.66, 0.66 - p[2] / 1.5 * 0.66)), 0.9, 0.55)); cloudPts.visible = true; } else cloudPts.visible = false; } catch (e) { cloudPts.visible = false; }
+    try { if ($("v3-lidar").checked) { const l = await (await fetch(`http://${H}:8082/scan`, { cache: "no-store" })).json();
+        fill(lidarPts, ["front", "rear"].flatMap(n => l.lidars[n].pts.map(p => [p[0], p[1], 0.19])), col => col.set(0xffffff)); lidarPts.visible = true; } else lidarPts.visible = false; } catch (e) { lidarPts.visible = false; }
+  }
+  draw(); busy = false;
+};
+setInterval(poll, 100);
+</script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+# This is a namespace agnostic configuration file for the Franka FR3 robot.
+# That is to say, it is not tied to any specific namespace and can be used in
+# any namespace.
+
+
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 1000
+      thread_priority: 98
+
+      cartesian_elbow_example_controller:
+        type: franka_example_controllers/CartesianElbowExampleController
+
+      cartesian_orientation_example_controller:
+        type: franka_example_controllers/CartesianOrientationExampleController
+
+      cartesian_pose_elbow_example_controller:
+        type: franka_example_controllers/CartesianElbowExampleController
+
+      cartesian_pose_example_controller:
+        type: franka_example_controllers/CartesianPoseExampleController
+
+      cartesian_velocity_example_controller:
+        type: franka_example_controllers/CartesianVelocityExampleController
+
+      elbow_example_controller:
+        type: franka_example_controllers/ElbowExampleController
+
+      franka_robot_state_broadcaster:
+        type: franka_robot_state_broadcaster/FrankaRobotStateBroadcaster
+        state_interfaces:
+          robot_state
+
+      gravity_compensation_example_controller:
+        type: franka_example_controllers/GravityCompensationExampleController
+
+      gripper_example_controller:
+        type: franka_example_controllers/GripperExampleController
+
+      joint_impedance_example_controller:
+        type: franka_example_controllers/JointImpedanceExampleController
+
+      joint_impedance_with_ik_example_controller:
+        type: franka_example_controllers/JointImpedanceWithIKExampleController
+
+      joint_position_example_controller:
+        type: franka_example_controllers/JointPositionExampleController
+
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+
+      joint_velocity_example_controller:
+        type: franka_example_controllers/JointVelocityExampleController
+
+      model_example_controller:
+        type: franka_example_controllers/ModelExampleController
+
+      move_to_start_example_controller:
+        type: franka_example_controllers/MoveToStartExampleController
+      
+      swerve_drive_controller:
+        type: franka_mobile/SwerveDriveController
+
+
+/**:
+  joint_impedance_example_controller:
+    ros__parameters:  
+      k_gains:
+        - 24.0
+        - 24.0
+        - 24.0
+        - 24.0
+        - 10.0
+        - 6.0
+        - 2.0
+      d_gains:
+        - 2.0
+        - 2.0
+        - 2.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 0.5
+
+/**:
+  franka_robot_state_broadcaster:
+    ros__parameters:
+      # Publish rate in Hz for convenience topics (current_pose, joint_states, wrenches, etc.).
+      # Full robot state always publishes at the controller update rate (1kHz).
+      convenience_publish_rate: 1000
+
+/**:
+  joint_impedance_with_ik_example_controller:
+    ros__parameters:
+      k_gains:
+        - 600.0
+        - 600.0
+        - 600.0
+        - 600.0
+        - 250.0
+        - 150.0
+        - 50.0
+      d_gains:
+        - 30.0
+        - 30.0
+        - 30.0
+        - 30.0
+        - 10.0
+        - 10.0
+        - 5.0
+
+/**:
+  move_to_start_example_controller:
+    ros__parameters:
+      k_gains:
+        - 600.0
+        - 600.0
+        - 600.0
+        - 600.0
+        - 250.0
+        - 150.0
+        - 50.0
+      d_gains:
+        - 30.0
+        - 30.0
+        - 30.0
+        - 30.0
+        - 10.0
+        - 10.0
+        - 5.0
+
+/**:
+  swerve_drive_controller:
+    ros__parameters:
+      wheel_1_link_name: argo_drive_front_link
+      wheel_2_link_name: argo_drive_rear_link
+      state_interface_prefix: tmrv0_2_
+      tf_frame_id: base
+
+      linear:
+        x:
+          has_velocity_limits    : true
+          max_velocity           : 0.35   # m/s    translational limit = 2-norm of (vx,vy,vz) <= RCU 1.75 (shared budget); 0.35/axis conservative
+          min_velocity           : -0.35  # m/s
+          has_acceleration_limits: true
+          max_acceleration       : 0.4    # m/s^2   translational accel = 2-norm <= RCU 2.0; 0.4 = 20%
+          min_acceleration       : -0.4   # m/s^2
+          has_jerk_limits        : false
+          max_jerk               : 10.0  # m/s^3
+          min_jerk               : -10.0  # m/s^3
+        y:
+          has_velocity_limits    : true
+          max_velocity           : 0.35   # m/s    translational limit = 2-norm of (vx,vy,vz) <= RCU 1.75 (shared budget); 0.35/axis conservative
+          min_velocity           : -0.35  # m/s
+          has_acceleration_limits: true
+          max_acceleration       : 0.4    # m/s^2   translational accel = 2-norm <= RCU 2.0; 0.4 = 20%
+          min_acceleration       : -0.4   # m/s^2
+          has_jerk_limits        : false
+          max_jerk               : 10.0  # m/s^3
+          min_jerk               : -10.0  # m/s^3
+      angular:
+        z:
+          has_velocity_limits    : true
+          max_velocity           : 0.5     # rad/s   rotational limit = 2-norm of (wx,wy,wz) <= RCU 0.525 (= |wz| here); 0.5 keeps a small margin
+          min_velocity           : -0.5    # rad/s
+          has_acceleration_limits: true
+          max_acceleration       : 0.3    # rad/s^2 rotational accel = 2-norm <= RCU 0.6; 0.3 = 50% (0.45 trips reflex; 0.3 tested-safe)
+          min_acceleration       : -0.3   # rad/s^2
+          has_jerk_limits        : false
+          max_jerk               : 10.0  # rad/s^3
+          min_jerk               : -10.0  # rad/s^3
+# Appended to franka_bringup/config/controllers.yaml by run_arm.sh.
+# ui_arm_controller: same JointTrajectoryController + gains as franka_fr3_moveit_config (effort, real robot).
+# ui_arm_controller_sim: position interface, for use_fake_hardware (mock) only.
+/**:
+  controller_manager:
+    ros__parameters:
+      ui_arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+      ui_arm_controller_sim:
+        type: joint_trajectory_controller/JointTrajectoryController
+
+/**:
+  ui_arm_controller:
+    ros__parameters:
+      command_interfaces: [effort]
+      state_interfaces: [position, velocity]
+      joints: [fr3v2_joint1, fr3v2_joint2, fr3v2_joint3, fr3v2_joint4, fr3v2_joint5, fr3v2_joint6, fr3v2_joint7]
+      gains:
+        fr3v2_joint1: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint2: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint3: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint4: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint5: { p: 250., d: 10., i: 0., i_clamp: 1. }
+        fr3v2_joint6: { p: 150., d: 10., i: 0., i_clamp: 1. }
+        fr3v2_joint7: { p: 50., d: 5., i: 0., i_clamp: 1. }
+      state_publish_rate: 50.0
+      action_monitor_rate: 20.0
+      allow_partial_joints_goal: false
+      constraints:
+        stopped_velocity_tolerance: 0.05
+        goal_time: 0.0
+
+/**:
+  ui_arm_controller_sim:
+    ros__parameters:
+      command_interfaces: [position]
+      state_interfaces: [position, velocity]
+      joints: [fr3v2_joint1, fr3v2_joint2, fr3v2_joint3, fr3v2_joint4, fr3v2_joint5, fr3v2_joint6, fr3v2_joint7]
+      state_publish_rate: 50.0
+      action_monitor_rate: 20.0
+      allow_partial_joints_goal: false
+      constraints:
+        stopped_velocity_tolerance: 0.05
+        goal_time: 0.0

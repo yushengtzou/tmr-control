@@ -1,0 +1,44 @@
+# Appended to franka_bringup/config/controllers.yaml by run_arm.sh.
+# ui_arm_controller: same JointTrajectoryController + gains as franka_fr3_moveit_config (effort, real robot).
+# ui_arm_controller_sim: position interface, for use_fake_hardware (mock) only.
+/**:
+  controller_manager:
+    ros__parameters:
+      ui_arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+      ui_arm_controller_sim:
+        type: joint_trajectory_controller/JointTrajectoryController
+
+/**:
+  ui_arm_controller:
+    ros__parameters:
+      command_interfaces: [effort]
+      state_interfaces: [position, velocity]
+      joints: [fr3v2_joint1, fr3v2_joint2, fr3v2_joint3, fr3v2_joint4, fr3v2_joint5, fr3v2_joint6, fr3v2_joint7]
+      gains:
+        fr3v2_joint1: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint2: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint3: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint4: { p: 600., d: 30., i: 0., i_clamp: 1. }
+        fr3v2_joint5: { p: 250., d: 10., i: 0., i_clamp: 1. }
+        fr3v2_joint6: { p: 150., d: 10., i: 0., i_clamp: 1. }
+        fr3v2_joint7: { p: 50., d: 5., i: 0., i_clamp: 1. }
+      state_publish_rate: 50.0
+      action_monitor_rate: 20.0
+      allow_partial_joints_goal: false
+      constraints:
+        stopped_velocity_tolerance: 0.05
+        goal_time: 0.0
+
+/**:
+  ui_arm_controller_sim:
+    ros__parameters:
+      command_interfaces: [position]
+      state_interfaces: [position, velocity]
+      joints: [fr3v2_joint1, fr3v2_joint2, fr3v2_joint3, fr3v2_joint4, fr3v2_joint5, fr3v2_joint6, fr3v2_joint7]
+      state_publish_rate: 50.0
+      action_monitor_rate: 20.0
+      allow_partial_joints_goal: false
+      constraints:
+        stopped_velocity_tolerance: 0.05
+        goal_time: 0.0

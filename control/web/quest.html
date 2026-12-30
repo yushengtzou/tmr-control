@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMR Quest 3 遙操</title>
+<style>
+  body { font-family: system-ui, "Noto Sans TC", sans-serif; background: #111418; color: #e8eaed; margin: 0; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+  button { font-size: 18px; padding: 14px 22px; border-radius: 10px; border: 0; background: #2b6cb0; color: #fff; cursor: pointer; }
+  button.sec { background: #3a3f47; }
+  button:disabled { opacity: .45; cursor: default; }
+  .card { background: #1b1f25; border-radius: 12px; padding: 14px 18px; margin: 12px 0; max-width: 820px; }
+  .ok { color: #68d391; } .bad { color: #fc8181; } .warn { color: #f6e05e; } .muted { color: #9aa0a6; }
+  table { border-collapse: collapse; } td { padding: 3px 14px 3px 0; }
+  #camimg { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>TMR Quest 3 遙操 <span id="simtag" class="warn"></span></h1>
+<div class="card">
+  <table>
+    <tr><td>連線</td><td id="s-ws" class="bad">未連線</td></tr>
+    <tr><td>延遲（來回）</td><td id="s-rtt">–</td></tr>
+    <tr><td>左臂</td><td id="s-left">–</td></tr>
+    <tr><td>右臂</td><td id="s-right">–</td></tr>
+    <tr><td>底盤</td><td id="s-base">–</td></tr>
+    <tr><td>WebXR</td><td id="s-xr">–</td></tr>
+  </table>
+</div>
+<div class="row">
+  <button id="b-hold" class="sec">兩臂切到「保持」</button>
+  <button id="b-enter" disabled>進入遙操</button>
+</div>
+<div class="card muted" style="line-height:1.7">
+  <b style="color:#e8eaed">操作</b><br>
+  開始前面向機器人要前進的方向，按右手 <b>A</b> 校正方向（之後隨時可以再按）。<br>
+  按住 <b>grip</b>（中指）：那一隻手臂跟著手把移動；放開就停在原地，可以換個姿勢再按住繼續。<br>
+  <b>扳機</b>（食指）：按下夾、放開開。<br>
+  左搖桿：底盤前後左右；右搖桿左右：底盤原地轉。底盤在動的時候兩支手臂會停住。<br>
+  <b>B</b> 或 <b>Y</b>：全部停止（放開兩個 grip 後恢復）。左手 <b>X</b>：切換頭盔裡的相機畫面。<br>
+  訊號中斷 0.1 秒以上，手臂停住、底盤停止。這不是安全功能：實體急停要一直在手邊。
+</div>
+<img id="camimg" alt="">
+
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
+<script type="module">
+import * as THREE from "three";
+
+const $ = id => document.getElementById(id);
+// "off" first: an MJPEG stream over headset Wi-Fi can starve the control WebSocket, so cameras start off (X cycles)
+const CAMS = ["off", "ego", "d455_2522", "d455_5017", "d455_1494", "d455_3090"];
+const CAM_NAMES = { off: "關閉", ego: "第一人稱", d455_2522: "前方", d455_5017: "左側", d455_1494: "右側", d455_3090: "後方" };
+let camIdx = 0;
+
+// ---------------- WebSocket to server.py
+let ws = null, st = null, rtt = null, seq = 0, sendErr = "";
+function connect() {
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/teleop`);
+  ws.onopen = () => { $("s-ws").textContent = "已連線"; $("s-ws").className = "ok"; };
+  ws.onclose = () => { $("s-ws").textContent = "未連線（重試中）"; $("s-ws").className = "bad"; st = null; setTimeout(connect, 1000); };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "ack" && typeof m.t === "number") { const r = performance.now() - m.t; rtt = rtt === null ? r : 0.9 * rtt + 0.1 * r; }
+    else if (m.type === "status") { st = m; showStatus(); }
+    else if (m.type === "hello") { $("simtag").textContent = m.sim ? "〔MuJoCo 模擬〕" : ""; }
+    else if (m.type === "error") { sendErr = m.msg; $("s-ws").textContent = m.msg; $("s-ws").className = "bad"; }
+  };
+}
+connect();
+
+function armText(a) {
+  if (!a) return ["–", "muted"];
+  if (a.fault) return ["⚠ " + a.fault, "bad"];
+  if (a.mode !== "hold") return [`模式：${a.mode}（要先切到「保持」）`, "warn"];
+  let t = a.engaged ? "● 跟隨中" : "○ 待命（按住 grip）";
+  t += a.closed ? "｜夾" : "｜開";
+  if (a.note) t += "｜" + a.note;
+  return [t, a.note ? "warn" : (a.engaged ? "ok" : "")];
+}
+function showStatus() {
+  $("s-rtt").textContent = rtt === null ? "–" : `${rtt.toFixed(0)} ms`;
+  for (const s of ["left", "right"]) { const [t, c] = armText(st.arms[s]); $("s-" + s).textContent = t; $("s-" + s).className = c; }
+  $("s-base").textContent = st.base ? "移動中（手臂暫停）" : "停止";
+}
+
+$("b-hold").onclick = async () => {
+  for (const arm of ["left", "right"]) {
+    const r = await (await fetch("/api/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arm, mode: "hold" }) })).json();
+    if (!r.ok) alert(`${arm}：${r.msg}`);
+  }
+};
+
+// ---------------- three.js scene shown in the headset (created on entering XR, so the 2D page works without WebGL)
+let renderer = null, scene = null, camera = null, hud = null, camP = null;
+
+function panel(w, h, cw, ch) {
+  const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  return { c, ctx: c.getContext("2d"), tex, mesh };
+}
+function setupScene() {
+  if (renderer) return;
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType("local-floor");
+  renderer.setClearColor(0x000000, 0);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, 1, 0.01, 50);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2.0));
+  hud = panel(0.56, 0.32, 1024, 585);
+  hud.mesh.position.set(-0.42, 1.15, -0.75); hud.mesh.rotation.y = 0.45; hud.mesh.rotation.x = -0.25;
+  camP = panel(0.64, 0.48, 640, 480);
+  camP.mesh.position.set(0.25, 1.45, -1.0); camP.mesh.rotation.y = -0.2;
+  const world = new THREE.Group();          // panels stay where the session started
+  world.add(hud.mesh, camP.mesh); scene.add(world);
+}
+
+const markers = {};
+function marker(side) {
+  if (markers[side]) return markers[side];
+  const g = new THREE.Group();
+  g.add(new THREE.AxesHelper(0.08));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.018), new THREE.MeshStandardMaterial({ color: 0x888888 }));
+  g.add(ball); g.userData.ball = ball; scene.add(g); markers[side] = g; return g;
+}
+
+const camImg = $("camimg");
+function setCam() {
+  if (CAMS[camIdx] === "off") camImg.removeAttribute("src");
+  else camImg.src = `/cam/stream/${CAMS[camIdx]}.mjpg?t=${Date.now()}`;
+}
+
+function drawHud() {
+  const { ctx, c } = hud;
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "rgba(15,18,22,0.82)"; ctx.beginPath(); ctx.roundRect(0, 0, c.width, c.height, 28); ctx.fill();
+  ctx.font = "bold 44px sans-serif"; ctx.fillStyle = "#e8eaed";
+  ctx.fillText("TMR 遙操" + ($("simtag").textContent ? "（模擬）" : ""), 30, 64);
+  ctx.font = "36px sans-serif";
+  const lines = [];
+  const conn = ws && ws.readyState === 1;
+  lines.push([conn ? `連線 ✓  延遲 ${rtt === null ? "–" : rtt.toFixed(0) + " ms"}` : "未連線", conn ? "#68d391" : "#fc8181"]);
+  if (st) {
+    lines.push([st.calibrated ? "方向已校正（A 重新校正）" : "未校正：面向前方按 A", st.calibrated ? "#9aa0a6" : "#f6e05e"]);
+    if (st.stopped) lines.push(["已停止：放開兩個 grip 恢復", "#fc8181"]);
+    for (const s of ["left", "right"]) { const [t, cl] = armText(st.arms[s]); lines.push([(s === "left" ? "左 " : "右 ") + t, cl === "bad" ? "#fc8181" : cl === "warn" ? "#f6e05e" : cl === "ok" ? "#68d391" : "#e8eaed"]); }
+    lines.push([st.base ? "底盤移動中（手臂暫停）" : "底盤停止", st.base ? "#f6e05e" : "#9aa0a6"]);
+  }
+  if (sendErr) lines.push([sendErr, "#fc8181"]);
+  lines.push([`相機：${CAM_NAMES[CAMS[camIdx]]}（X 切換）`, "#9aa0a6"]);
+  lines.forEach(([t, col], i) => { ctx.fillStyle = col; ctx.fillText(t.slice(0, 34), 30, 125 + i * 54); });
+  hud.tex.needsUpdate = true;
+}
+function drawCam() {
+  const { ctx, c } = camP;
+  if (CAMS[camIdx] === "off") { ctx.fillStyle = "#222"; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = "#aaa"; ctx.font = "32px sans-serif"; ctx.fillText("相機關閉（左手 X 開啟）", 30, 60); }
+  else if (camImg.complete && camImg.naturalWidth) {
+    try { ctx.drawImage(camImg, 0, 0, c.width, c.height); } catch (e) { /* frame not ready */ }
+  } else { ctx.fillStyle = "#222"; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = "#aaa"; ctx.font = "32px sans-serif"; ctx.fillText("相機畫面載入中…", 30, 60); }
+  camP.tex.needsUpdate = true;
+}
+
+// ---------------- XR session + per-frame input
+const prevX = { pressed: false };
+let lastHud = 0, lastCam = 0, xrSession = null;
+const arr3 = v => [v.x, v.y, v.z], arr4 = q => [q.x, q.y, q.z, q.w];
+
+function onFrame(time, frame) {
+  if (frame) {
+    const ref = renderer.xr.getReferenceSpace();
+    const hands = {};
+    for (const src of frame.session.inputSources) {
+      const side = src.handedness;
+      if ((side !== "left" && side !== "right") || !src.gripSpace || !src.gamepad) continue;
+      const pose = frame.getPose(src.gripSpace, ref), gp = src.gamepad;
+      const b = gp.buttons;
+      hands[side] = {
+        pose: pose ? { p: arr3(pose.transform.position), q: arr4(pose.transform.orientation) } : null,
+        grip: b[1] ? b[1].value : 0, trigger: b[0] ? b[0].value : 0,
+        stick: [gp.axes[2] || 0, gp.axes[3] || 0], buttons: b.map(x => x.pressed),
+      };
+      if (pose) {
+        const m = marker(side), t = pose.transform;
+        m.position.set(t.position.x, t.position.y, t.position.z); m.quaternion.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w);
+        const eng = st && st.arms[side] && st.arms[side].engaged;
+        m.userData.ball.material.color.set(eng ? 0x38d16a : (hands[side].grip > 0.5 ? 0xf6e05e : 0x888888));
+      }
+      if (side === "left") { const x = !!(b[4] && b[4].pressed); if (x && !prevX.pressed) { camIdx = (camIdx + 1) % CAMS.length; setCam(); } prevX.pressed = x; }
+    }
+    const vp = frame.getViewerPose(ref);
+    const msg = { type: "input", seq: ++seq, t: performance.now(), hands,
+                  head: vp ? { p: arr3(vp.transform.position), q: arr4(vp.transform.orientation) } : null };
+    if (ws && ws.readyState === 1 && ws.bufferedAmount < 4096) ws.send(JSON.stringify(msg));
+  }
+  if (time - lastHud > 200) { lastHud = time; drawHud(); if (st) showStatus(); }
+  if (time - lastCam > 66) { lastCam = time; drawCam(); }
+  renderer.render(scene, camera);
+}
+
+async function enterXR() {
+  setupScene();
+  const ar = await navigator.xr.isSessionSupported("immersive-ar").catch(() => false);
+  const mode = ar ? "immersive-ar" : "immersive-vr";
+  xrSession = await navigator.xr.requestSession(mode, { requiredFeatures: ["local-floor"] });
+  xrSession.addEventListener("end", () => { xrSession = null; renderer.setAnimationLoop(null); $("b-enter").textContent = "進入遙操"; camImg.removeAttribute("src"); });
+  await renderer.xr.setSession(xrSession);
+  setCam();
+  renderer.setAnimationLoop(onFrame);
+  $("b-enter").textContent = "結束遙操";
+  $("s-xr").textContent = mode === "immersive-ar" ? "AR（看得到周圍）" : "VR";
+}
+
+if (!window.isSecureContext) {
+  $("s-xr").innerHTML = `<span class="bad">需要 HTTPS：請改開 https://${location.hostname}:8443/quest</span>`;
+} else if (!navigator.xr) {
+  $("s-xr").innerHTML = `<span class="warn">這個瀏覽器沒有 WebXR（用 Quest 瀏覽器開，或在電腦上裝 Immersive Web Emulator）</span>`;
+} else {
+  navigator.xr.isSessionSupported("immersive-vr").then(ok => {
+    $("b-enter").disabled = !ok;
+    $("s-xr").textContent = ok ? "可以使用" : "這台裝置不支援沉浸式 XR";
+  });
+  $("b-enter").onclick = () => xrSession ? xrSession.end() : enterXR().catch(e => alert("無法進入 XR：" + e.message));
+}
+// outside XR: ask for status (a ping is not teleop input, so it never blocks another headset)
+setInterval(() => { if (!xrSession && ws && ws.readyState === 1) ws.send('{"type":"ping"}'); if (!xrSession && st) showStatus(); }, 200);
+</script>
+</body>
+</html>
