@@ -110,5 +110,61 @@
     90
    ]
   }
+ },
+ "left_wrist": {
+  "serial": "FILL_IN_LEFT_WRIST_SERIAL",
+  "model": "405",
+  "label": "左手腕（D405，尚未安裝）",
+  "mode": "640x480x15",
+  "order": 5,
+  "depth_K": [
+   432.9,
+   432.9,
+   319.5,
+   239.5
+  ],
+  "mount": {
+   "body": "left_fr3v2_hand",
+   "xyz": [
+    0.065,
+    0.0,
+    0.02
+   ],
+   "quat_wxyz": [
+    0.0,
+    0.70710678,
+    0.70710678,
+    0.0
+   ],
+   "note": "camera frame as MuJoCo (x right, y up, looks along -z) in the Franka Hand frame; replace with the hand-eye calibration"
+  }
+ },
+ "right_wrist": {
+  "serial": "FILL_IN_RIGHT_WRIST_SERIAL",
+  "model": "405",
+  "label": "右手腕（D405，尚未安裝）",
+  "mode": "640x480x15",
+  "order": 6,
+  "depth_K": [
+   432.9,
+   432.9,
+   319.5,
+   239.5
+  ],
+  "mount": {
+   "body": "right_fr3v2_hand",
+   "xyz": [
+    0.065,
+    0.0,
+    0.02
+   ],
+   "quat_wxyz": [
+    0.0,
+    0.70710678,
+    0.70710678,
+    0.0
+   ],
+   "note": "camera frame as MuJoCo (x right, y up, looks along -z) in the Franka Hand frame; replace with the hand-eye calibration"
+  }
  }
 }

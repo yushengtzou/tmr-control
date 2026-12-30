@@ -6,3 +6,6 @@ control/certs/
 control/poses.json
 control/poses.real.json
 control/tools/recover
+control/inspect/reports/
+# the server rack's meshes and textures come from a third party's scene: copied to the robot directly, not published
+sim/mjcf/assets/server_rack/

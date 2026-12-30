@@ -6,6 +6,7 @@
   http://<jetson>:8081/snapshot/<id>.jpg    one frame
   http://<jetson>:8081/stream/<id>.depth.mjpg   depth image, colourised (and /snapshot/<id>.depth.jpg)
   http://<jetson>:8081/stream.mjpg          same as /stream/ego.mjpg
+  http://<jetson>:8081/rgbd/<id>.npz        one colour + raw depth pair (numpy .npz), for the rack inspection
 
 Camera ids and labels come from cameras.json next to this file (matched by USB serial number, or by
 model for cameras without one); cameras not listed there appear under an id made from their serial.
@@ -100,6 +101,7 @@ class Camera:
         self.id = cid
         self.cond = threading.Condition()
         self.jpeg = None
+        self.raw = None                # colour cameras: latest frame (BGR, sensor orientation) for /rgbd
         self.z_raw = None              # depth cameras: latest raw frame (mm, sensor orientation) for the 3D view
         self.z_cfg = None
         self.seq = 0
@@ -155,6 +157,7 @@ class Camera:
                     time.sleep(0.05)
                     continue
                 fails = 0
+                self.raw = frame
                 if rot is not None:
                     frame = cv2.rotate(frame, rot)
                 ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, QUALITY])
@@ -168,6 +171,7 @@ class Camera:
                     self.info["fps"] = round(n / (time.time() - t0), 1)
                     t0, n = time.time(), 0
             cap.release()
+            self.raw = None
             if self.info["state"] == "streaming":
                 self.info.update(state="idle", fps=0.0)
             with self.cond:
@@ -301,6 +305,34 @@ def cloud(step=8, max_m=6.0):
     return out
 
 
+def rgbd(cid, timeout=8.0):
+    """One colour + raw depth pair of a camera for the rack inspection: .npz bytes with rgb (uint8, H x W x 3, sensor
+    orientation), depth_mm (uint16, 0 = no data), K (fx, fy, cx, cy from cameras.json "depth_K") and t.
+    The two images are taken as they are, not registered to each other: right for a D405, whose colour image comes
+    from the depth sensor itself; NOT right for a D435/D455, whose colour sensor sits beside the depth sensors.
+    The depth unit is taken as 1 mm (D405 default is 0.1 mm: set its depth unit to 0.001 in the camera, or change
+    "depth_scale_mm" in cameras.json). None if the camera does not deliver both within the timeout."""
+    import io
+    cfg = load_config().get(cid) or {}
+    if not cfg.get("depth_K"):
+        return None
+    c, dc = get_cam(cid), get_cam(cid + ".depth")
+    s0, d0 = c.seq, dc.seq
+    t_end = time.time() + timeout
+    while time.time() < t_end:
+        c.last_view = dc.last_view = time.time()
+        if c.seq > s0 + 1 and dc.seq > d0 + 1 and c.raw is not None and dc.z_raw is not None:      # frames taken after the request
+            z = dc.z_raw
+            scale = float(cfg.get("depth_scale_mm", 1.0))
+            if scale != 1.0:
+                z = np.clip(z.astype(np.float32) * scale, 0, 65535).astype(np.uint16)
+            buf = io.BytesIO()
+            np.savez_compressed(buf, rgb=c.raw[:, :, ::-1], depth_mm=z, K=np.array(cfg["depth_K"], float), t=time.time())
+            return buf.getvalue()
+        time.sleep(0.02)
+    return None
+
+
 class H_(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -320,6 +352,12 @@ class H_(BaseHTTPRequestHandler):
         elif p == "/cloud":
             body = json.dumps(cloud(), separators=(",", ":")).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self._cors()
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        elif p.startswith("/rgbd/") and p.endswith(".npz"):
+            body = rgbd(p[len("/rgbd/"):-4])
+            if body is None:
+                self.send_response(503); self._cors(); self.end_headers(); return
+            self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self._cors()
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
         elif p.startswith("/snapshot/") and p.endswith(".jpg"):
             cam = get_cam(p[len("/snapshot/"):-4])

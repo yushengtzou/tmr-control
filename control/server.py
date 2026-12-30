@@ -59,6 +59,13 @@ STOP_DIST = 0.03         # rad, longest braking distance after a stop
 BASE_LIN_MAX = 0.20      # m/s
 BASE_ANG_MAX = 0.40      # rad/s
 DEADMAN_S = 0.25
+# Planned joint trajectories (/api/traj, used by the rack inspection in control/inspect/): the planner sends the
+# whole timed path of one or both arms; it is played here under the same limits as every other motion, and only
+# while the sender keeps calling /api/traj/beat.
+TRAJ_MAX = float(os.environ.get("TMR_TRAJ_MAX", "0.5" if os.environ.get("TMR_SIM", "") == "mujoco" else "0.30"))   # rad/s (0.8 in the simulation trips its torque-limit reflex on joint 5)
+TRAJ_TIMEOUT = 0.5       # s without a beat -> the arms brake
+TRAJ_START_TOL = 0.05    # rad, the first point must be where the arm is
+ODOM_TOPIC = os.environ.get("TMR_ODOM_TOPIC", "/swerve_drive_controller/odom")   # nav_msgs/Odometry (name not verified on the robot)
 # Extra 1 kHz subscriptions (external force, on-time rate). Every subscriber makes the real-time
 # control loop serialise and send that topic each millisecond, so they are OFF unless TMR_UI_DIAG=1.
 DIAG = os.environ.get("TMR_UI_DIAG") == "1"
@@ -392,6 +399,12 @@ class Ui:
             self.state_node = Node("tmr_ui_state")
             self.arms = {n: Arm(self.node, n, self.state_node) for n in ARMS}
             self.base_pub = self.node.create_publisher(TwistStamped, "/swerve_drive_controller/cmd_vel", 10)
+            try:
+                from nav_msgs.msg import Odometry
+                self.node.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+            except Exception as e:  # noqa: BLE001  (the UI works without odometry; the inspection will refuse to drive)
+                print(f"odometry not subscribed: {type(e).__name__}: {e}", flush=True)
+        self.odom, self.odom_stamp = None, 0.0
         self.base_cmd = None           # (vx, vy, wz)
         self.base_beat = 0.0
         self.base_deadman, self.base_src = DEADMAN_S, "ui"
@@ -407,6 +420,19 @@ class Ui:
         threading.Thread(target=self._arm_loop, daemon=True).start()
         threading.Thread(target=self._base_loop, daemon=True).start()
         threading.Thread(target=self._slow_loop, daemon=True).start()
+
+    def _on_odom(self, msg):
+        p, q = msg.pose.pose.position, msg.pose.pose.orientation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        self.odom, self.odom_stamp = [float(p.x), float(p.y), yaw], time.time()
+
+    def odometry(self):
+        """Base pose from odometry (x, y m, yaw rad, in the odometry frame) and its age; None if there is none."""
+        if SIM:
+            return {"pose": SIMULATOR.base_pose(), "age": 0.0, "source": "mujoco"}
+        if self.odom is None:
+            return {"pose": None, "age": None, "source": ODOM_TOPIC}
+        return {"pose": self.odom, "age": round(time.time() - self.odom_stamp, 3), "source": ODOM_TOPIC}
 
     # ---------- persistence
     def _load_poses(self):
@@ -550,6 +576,31 @@ class Ui:
                 a.note = f"兩臂距離 {g1:.2f} m 已到下限 {ARM_GAP_MIN:.2f} m，這個方向不能再走"
                 return
             dq_cmd = [float(x) for x in (qd - qc) / TICK_S]
+        elif a.motion["kind"] == "traj":   # planned path: follow it in time, piecewise linear between its points
+            Q, dt = a.motion["Q"], a.motion["dt"]
+            # wait for the arms: while any arm on the path trails its command, the path's clock stands still for
+            # all of them (their timing against each other is part of the plan), instead of the command running
+            # ahead into the MAX_LEAD clamp
+            for o in self.arms.values():
+                if o.motion is not None and o.motion.get("kind") == "traj" and o.q is not None and \
+                        max(abs(c - m) for c, m in zip(o.q_cmd, o.q)) > 0.5 * MAX_LEAD:
+                    a.motion["t0"] += TICK_S
+                    break
+            x = (time.time() - a.motion["t0"]) / dt
+            if x >= len(Q) - 1:
+                tgt = Q[-1]
+                if max(abs(t - c) for t, c in zip(tgt, a.q_cmd)) < 1e-3:
+                    a.send(tgt, [0.0] * 7, 0.2)
+                    a.q_cmd = list(tgt)
+                    a.motion = None
+                    a.traj_state = "done"
+                    return
+            else:
+                k = int(x)
+                u = x - k
+                tgt = [Q[k][i] + (Q[k + 1][i] - Q[k][i]) * u for i in range(7)]
+            a.traj_k = min(int(x), len(Q) - 1)
+            dq_cmd = [clamp((t - c) / TICK_S, -1.5 * TRAJ_MAX, 1.5 * TRAJ_MAX) for t, c in zip(tgt, a.q_cmd)]
         else:  # goto: straight line in joint space, fastest joint at GOTO_MAX
             err = [t - c for t, c in zip(a.motion["target"], a.q_cmd)]
             m = max(abs(e) for e in err)
@@ -595,6 +646,8 @@ class Ui:
                 q_stop.append(clamp(a.q[i] + clamp(dq[i] * 0.1, -STOP_DIST, STOP_DIST), lo, hi))
             a.q_cmd = q_stop
             a.send(q_stop, [0.0] * 7, 0.3)
+        if a.motion is not None and a.motion.get("kind") == "traj":
+            a.traj_state = "stopped"
         a.motion = None
 
     def _base_loop(self):
@@ -636,11 +689,13 @@ class Ui:
                 "poses": self.poses.get(n, {}),
                 "fault": a.fault, "hw": a.hw,
                 "tcp": self._tcp(a), "ik": a.ik, "note": a.note,
+                "traj": getattr(a, "traj_state", None), "traj_k": getattr(a, "traj_k", None),
             }
         return {
             "arms": arms,
             "base": {"wheels": self.desk["wheels"], "moving": self.base_cmd is not None},
             "spine": SPINE.snapshot(),
+            "odom": self.odometry(), "traj_max": TRAJ_MAX,
             "limits": LIMITS, "margin": MARGIN, "jog_max": JOG_MAX,
             "base_lin_max": BASE_LIN_MAX, "base_ang_max": BASE_ANG_MAX,
             "ik_ok": IK is not None, "ik_err": IK_ERR, "ik_kind": IK_KIND, "cart_lin_max": CART_LIN_MAX, "arm_gap_min": ARM_GAP_MIN,
@@ -758,6 +813,57 @@ class Ui:
                 return False, f"J{i + 1} 超出限制"
         with self.lock:
             return self._begin(a, {"kind": "goto", "target": list(q), "speed": clamp(float(speed), 0.01, GOTO_MAX)})
+
+    def traj(self, arms, dt):
+        """Play a planned joint trajectory on one or both arms at once: arms = {name: [[7 joint angles], ...]},
+        points dt seconds apart (all arms the same length of time). Checked before anything moves: joint limits,
+        speed (TRAJ_MAX), and that each path starts where its arm is. Runs only while /api/traj/beat keeps coming."""
+        try:
+            dt = float(dt)
+            plan = {n: [[float(x) for x in q] for q in Q] for n, Q in arms.items()}
+        except Exception:  # noqa: BLE001
+            return False, "bad trajectory"
+        if not plan or not 0.02 <= dt <= 2.0:
+            return False, "bad trajectory"
+        for n, Q in plan.items():
+            if n not in self.arms or not 2 <= len(Q) <= 5000 or any(len(q) != 7 for q in Q):
+                return False, "bad trajectory"
+            a = self.arms[n]
+            if not a.connected():
+                return False, f"{n}: 沒有收到關節狀態"
+            if a.mode() != "hold":
+                return False, f"{n}: 先切到「保持」模式"
+            if a.fault:
+                return False, f"{n}: {a.fault}"
+            if max(abs(x - y) for x, y in zip(Q[0], a.q)) > TRAJ_START_TOL:
+                return False, f"{n}: 軌跡起點和手臂目前位置不同"
+            for k, q in enumerate(Q):
+                for i, x in enumerate(q):
+                    if not math.isfinite(x) or not LIMITS[i][0] + MARGIN - 1e-6 <= x <= LIMITS[i][1] - MARGIN + 1e-6:
+                        return False, f"{n}: 第 {k} 點 J{i + 1} 超出限制"
+                if k and max(abs(x - y) for x, y in zip(q, Q[k - 1])) / dt > TRAJ_MAX * 1.001:
+                    return False, f"{n}: 第 {k} 點速度超過 {TRAJ_MAX:.2f} rad/s"
+        now = time.time()
+        with self.lock:
+            self.base_cmd = None
+            for a in self.arms.values():
+                self._stop_arm(a)
+            for n, Q in plan.items():
+                a = self.arms[n]
+                a.q_cmd = list(a.q)
+                a.motion = {"kind": "traj", "pair": True, "Q": Q, "dt": dt, "t0": now, "timeout": TRAJ_TIMEOUT}
+                a.traj_state, a.traj_k = "running", 0
+                a.note = ""
+                a.last_beat = now
+        return True, "ok"
+
+    def traj_beat(self):
+        now = time.time()
+        with self.lock:
+            for a in self.arms.values():
+                if a.motion is not None and a.motion.get("kind") == "traj":
+                    a.last_beat = now
+        return True, "ok"
 
     def stop(self, arm=None):
         with self.lock:
@@ -1108,7 +1214,12 @@ class Handler(BaseHTTPRequestHandler):
             elif p == "/api/gripper":
                 ok, msg = UI.gripper(arm, bool(d.get("close")), d.get("width")) if arm else (False, "bad arm")
             elif p == "/api/base":
-                ok, msg = UI.base(d.get("vx", 0), d.get("vy", 0), d.get("wz", 0))
+                ok, msg = UI.base(d.get("vx", 0), d.get("vy", 0), d.get("wz", 0),
+                                  deadman=clamp(float(d.get("deadman", DEADMAN_S)), 0.05, 0.5), src=str(d.get("src", "ui")))
+            elif p == "/api/traj":
+                ok, msg = UI.traj(d.get("arms") or {}, d.get("dt", 0))
+            elif p == "/api/traj/beat":
+                ok, msg = UI.traj_beat()
             elif p == "/api/pose/save":
                 ok, msg = UI.save_pose(arm, d.get("name", ""))
             elif p == "/api/pose/delete":

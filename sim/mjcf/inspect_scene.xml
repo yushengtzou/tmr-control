@@ -1,0 +1,442 @@
+<mujoco model="fr3_duo_rack_inspect">
+  <compiler angle="radian" meshdir="assets"/>
+
+  <option timestep="0.001" integrator="implicitfast" cone="elliptic" noslip_iterations="3"/>
+
+  <size nkey="2"/>
+
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+  </visual>
+
+  <asset>
+    <texture type="2d" colorspace="auto" name="grid" builtin="checker" rgb1="0.82 0.84 0.86" rgb2="0.74 0.76 0.78" width="512" height="512"/>
+    <texture type="skybox" colorspace="auto" name="sky" builtin="gradient" rgb1="0.62 0.74 0.86" rgb2="0.95 0.96 0.97" width="512" height="3072"/>
+    <texture type="2d" colorspace="linear" name="srack_front" file="assets/server_rack/server_front.png"/>
+    <texture type="2d" colorspace="linear" name="srack_aruco_front" file="assets/server_rack/aruco_front.png"/>
+    <texture type="2d" colorspace="linear" name="srack_aruco_rear" file="assets/server_rack/aruco_rear.png"/>
+    <material name="grid" texture="grid" texrepeat="8 8" reflectance="0.05"/>
+    <material name="srack_front" texture="srack_front"/>
+    <material name="srack_aruco_front" texture="srack_aruco_front"/>
+    <material name="srack_aruco_rear" texture="srack_aruco_rear"/>
+    <material name="srack_led" emission="0.9"/>
+    <mesh name="tmrv0_2_tmrv0_2" content_type="model/stl" file="tmrv0_2_tmrv0_2.stl"/>
+    <mesh name="franka_spine_v0_1_franka_spine" content_type="model/stl" file="franka_spine_v0_1_franka_spine.stl"/>
+    <mesh name="fr3_duo_mount_v0_3_fr3_duo_mount" content_type="model/stl" file="fr3_duo_mount_v0_3_fr3_duo_mount.stl"/>
+    <mesh name="fr3_duo_mount_v0_3_fr3_duo_cover" content_type="model/stl" file="fr3_duo_mount_v0_3_fr3_duo_cover.stl"/>
+    <mesh name="franka_head_v0_2_franka_head" content_type="model/stl" file="franka_head_v0_2_franka_head.stl"/>
+    <mesh name="fr3v2_link0" content_type="model/stl" file="fr3v2_link0.stl"/>
+    <mesh name="fr3v2_link1" content_type="model/stl" file="fr3v2_link1.stl"/>
+    <mesh name="fr3v2_link2" content_type="model/stl" file="fr3v2_link2.stl"/>
+    <mesh name="fr3v2_link3" content_type="model/stl" file="fr3v2_link3.stl"/>
+    <mesh name="fr3v2_link4" content_type="model/stl" file="fr3v2_link4.stl"/>
+    <mesh name="fr3v2_link5" content_type="model/stl" file="fr3v2_link5.stl"/>
+    <mesh name="fr3v2_link6" content_type="model/stl" file="fr3v2_link6.stl"/>
+    <mesh name="fr3v2_link7" content_type="model/stl" file="fr3v2_link7.stl"/>
+    <mesh name="franka_hand_white_hand" content_type="model/stl" file="franka_hand_white_hand.stl"/>
+    <mesh name="srack_cabinet" content_type="model/stl" file="server_rack/cabinet.stl" inertia="shell"/>
+    <mesh name="srack_srv_low_back_panel" content_type="model/stl" file="server_rack/srv_low_back_panel.stl" inertia="shell"/>
+    <mesh name="srack_srv_low_body" content_type="model/stl" file="server_rack/srv_low_body.stl" inertia="shell"/>
+    <mesh name="srack_srv_low_front" content_type="model/obj" file="server_rack/srv_low_front.obj" inertia="shell"/>
+    <mesh name="srack_srv_mid_body" content_type="model/stl" file="server_rack/srv_mid_body.stl" inertia="shell"/>
+    <mesh name="srack_srv_mid_front" content_type="model/obj" file="server_rack/srv_mid_front.obj" inertia="shell"/>
+    <mesh name="srack_srv_top_back_panel" content_type="model/stl" file="server_rack/srv_top_back_panel.stl" inertia="shell"/>
+    <mesh name="srack_srv_top_body" content_type="model/stl" file="server_rack/srv_top_body.stl" inertia="shell"/>
+    <mesh name="srack_srv_top_front" content_type="model/obj" file="server_rack/srv_top_front.obj" inertia="shell"/>
+    <mesh name="srack_aruco_front" content_type="model/obj" file="server_rack/aruco_front.obj" inertia="shell"/>
+    <mesh name="srack_aruco_rear" content_type="model/obj" file="server_rack/aruco_rear.obj" inertia="shell"/>
+  </asset>
+
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" material="grid"/>
+    <camera name="overview" quat="0.813903 0.478512 0.167011 0.28407" pos="0.6 -2.6 2.4" fovy="55"/>
+    <light name="sun" pos="0 0 4" type="directional"/>
+    <light name="fill" pos="2 -2 3" dir="-0.485071 0.485071 -0.727607" diffuse="0.3 0.3 0.3"/>
+    <light name="rack_light" castshadow="false" pos="1.2 0 3" dir="0.447214 0 -0.894427" diffuse="0.5 0.5 0.5"/>
+    <light name="rack_light_rear" castshadow="false" pos="4.2 0 3" dir="-0.447214 0 -0.894427" diffuse="0.5 0.5 0.5"/>
+    <body name="base_link">
+      <joint name="base_x" type="slide" armature="1" axis="1 0 0"/>
+      <joint name="base_y" type="slide" armature="1" axis="0 1 0"/>
+      <joint name="base_yaw" armature="1"/>
+      <geom pos="0 0 -2.83107e-15" quat="1 0 0 0" type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="tmrv0_2_tmrv0_2"/>
+      <camera name="cam_d455_1494" quat="0.707107 -0.707107 0 0" pos="-0.048 -0.284 0.1" fovy="63.6239"/>
+      <camera name="cam_d455_2522" quat="0.5 -0.5 -0.5 0.5" pos="0.392 -0.048 0.22" fovy="62.8627"/>
+      <camera name="cam_d455_3090" quat="0.5 -0.5 0.5 -0.5" pos="-0.392 0.048 0.22" fovy="63.4519"/>
+      <camera name="cam_d455_5017" quat="0 0 -0.707107 0.707107" pos="0.048 0.284 0.1" fovy="63.677"/>
+      <body name="base_inertia">
+        <inertial pos="0.006619 -0.00221 0.184355" quat="2.92585e-05 0.6886 -0.00481976 0.725125" mass="88.9542" diaginertia="5.84851 4.16234 3.23852"/>
+      </body>
+      <body name="caster_front_left_fixed_link" pos="0.3 0.2 0.08">
+        <inertial pos="-0.02365 5e-05 -0.03651" quat="0.611471 -0.283001 -0.248575 0.695862" mass="0.3" diaginertia="0.000704326 0.000699183 0.000280606"/>
+        <geom size="0.02 0.015 0.0015" pos="0 0 -0.0015" type="box" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+        <body name="caster_front_left_steering_link">
+          <inertial pos="0 0 0" mass="0.2" diaginertia="0.0001 0.0001 0.0001"/>
+          <body name="caster_front_left_link" pos="-0.035 0 -0.05">
+            <inertial pos="0 0 0" mass="0.2" diaginertia="0.0001 0.0001 0.0001"/>
+            <geom size="0.03 0.0075" quat="0.707107 0.707107 0 0" type="cylinder" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+          </body>
+        </body>
+      </body>
+      <body name="argo_drive_front_fixed_link" pos="0.3 -0.2 0.05">
+        <inertial pos="-0.00019 0.04522 0.02947" quat="0.511876 0.485802 -0.491273 0.510519" mass="7" diaginertia="0.0893767 0.0706064 0.0342234"/>
+        <geom size="0.085 0.125 0.0385" pos="0 0.04 0.0345" type="box" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+        <body name="argo_drive_front_steering_link">
+          <inertial pos="0 0 0" mass="2" diaginertia="0.001 0.001 0.001"/>
+          <body name="argo_drive_front_link">
+            <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="2.5" diaginertia="0.003125 0.00189583 0.00189583"/>
+            <geom size="0.05 0.02" quat="0.707107 0.707107 0 0" type="cylinder" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+          </body>
+        </body>
+      </body>
+      <body name="rocker_arm_link" pos="-0.3 0 0.0845">
+        <inertial pos="-0.000344 -0.021232 0.038239" quat="0.530264 0.46893 -0.468899 0.52826" mass="5.18397" diaginertia="0.0820159 0.0670876 0.0222455"/>
+        <body name="caster_rear_right_fixed_link" pos="0 -0.2 -0.0045">
+          <inertial pos="-0.02365 5e-05 -0.03651" quat="0.611471 -0.283001 -0.248575 0.695862" mass="0.3" diaginertia="0.000704326 0.000699183 0.000280606"/>
+          <geom size="0.02 0.015 0.0015" pos="0 0 -0.0015" type="box" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+          <body name="caster_rear_right_steering_link">
+            <inertial pos="0 0 0" mass="0.2" diaginertia="0.0001 0.0001 0.0001"/>
+            <body name="caster_rear_right_link" pos="-0.035 0 -0.05">
+              <inertial pos="0 0 0" mass="0.2" diaginertia="0.0001 0.0001 0.0001"/>
+              <geom size="0.03 0.0075" quat="0.707107 0.707107 0 0" type="cylinder" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+            </body>
+          </body>
+        </body>
+        <body name="argo_drive_rear_fixed_link" pos="0 0.2 -0.0345">
+          <inertial pos="-0.00019 -0.04522 0.02947" quat="0.491273 0.510519 -0.511876 0.485802" mass="7" diaginertia="0.0893767 0.0706064 0.0342234"/>
+          <geom size="0.085 0.125 0.0385" pos="0 -0.04 0.0345" type="box" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+          <body name="argo_drive_rear_steering_link">
+            <inertial pos="0 0 0" mass="2" diaginertia="0.001 0.001 0.001"/>
+            <body name="argo_drive_rear_link">
+              <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="2.5" diaginertia="0.003125 0.00189583 0.00189583"/>
+              <geom size="0.05 0.02" quat="0.707107 0.707107 0 0" type="cylinder" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="imu_mounting_point" pos="0.26 0 0.1478" quat="0 1 0 0"/>
+      <body name="front_mounting_point" pos="0.380705 0 0.2345" quat="0 1 0 0"/>
+      <body name="rear_mounting_point" pos="-0.380705 0 0.2345" quat="0 0 1 0"/>
+      <body name="right_mounting_point" pos="0 -0.272712 0.1145" quat="0 0.707107 -0.707107 0"/>
+      <body name="left_mounting_point" pos="0 0.272712 0.1145" quat="0 0.707107 0.707107 0"/>
+      <body name="lidar_front_mounting_point" pos="0.3275 0.2175 0.19065" quat="0 -0.92388 0.382683 0"/>
+      <body name="lidar_rear_mounting_point" pos="-0.3275 -0.2175 0.19065" quat="0 -0.382683 -0.92388 0"/>
+      <body name="franka_spine" pos="0.138289 0 0.35">
+        <inertial pos="0.042358 0.000378 0.495198" quat="0.998751 -0.00011952 -0.0484245 -0.0123402" mass="21.9091" diaginertia="3.36815 3.32454 0.252332"/>
+        <geom name="franka_spine_collision" type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="franka_spine_v0_1_franka_spine"/>
+        <body name="franka_spine_mounting_point" pos="0.266711 0 0.1">
+          <inertial pos="0 0 0" mass="0.01" diaginertia="0.0001 0.0001 0.0001"/>
+          <joint name="franka_spine_vertical_joint" type="slide" range="0 0.85" actuatorfrcrange="-5000 5000" armature="5"/>
+          <body name="fr3_duo_mount_mounting_point">
+            <inertial pos="-0.011817 -5e-05 0.044431" quat="0.666904 0.66701 0.234963 -0.234796" mass="4.09385" diaginertia="0.0236957 0.0204768 0.0164193"/>
+            <geom pos="1.70003e-16 -3.72966e-17 -4.996e-16" quat="1 0 0 0" type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="fr3_duo_mount_v0_3_fr3_duo_mount"/>
+            <geom pos="0 0 0.068" quat="1 0 0 0" type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="fr3_duo_mount_v0_3_fr3_duo_cover"/>
+            <body name="fr3_duo_mount_origin" pos="0.037 0 0.05">
+              <body name="fr3_duo_mount_left" pos="0 0.05018 0" quat="0.865807 -0.436878 0.0222879 -0.242939">
+                <body name="left_base">
+                  <body name="left_fr3v2_link0">
+                    <inertial pos="-0.0172 0.0004 0.0745" quat="0.661377 -0.250161 -0.250161 0.661377" mass="2.3966" diaginertia="0.0115 0.0107656 0.00673444"/>
+                    <geom name="left_fr3v2_link0_collision" pos="5.06539e-16 4.06576e-18 -9.85323e-16" quat="1 0 0 0" type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="fr3v2_link0"/>
+                    <body name="left_fr3v2_link0_accelerometer_top" pos="-0.017402 -0.007872 0.04715" quat="-3.67321e-06 1 0 0"/>
+                    <body name="left_fr3v2_link0_accelerometer_bottom" pos="-0.019739 0.0015506 0.05075" quat="0.707105 0 0 -0.707108"/>
+                    <body name="left_fr3v2_link1" pos="0 0 0.333">
+                      <inertial pos="-0.00458 0.027016 -0.0618" quat="0.989811 0.110789 0.00992124 0.0888925" mass="2.4377" diaginertia="0.0233003 0.0222611 0.00463865"/>
+                      <joint name="left_fr3v2_joint1" range="-2.90074 2.90074" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                      <geom name="left_fr3v2_link1_collision" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link1"/>
+                      <body name="left_fr3v2_link1_accelerometer_top" pos="0.017402 -0.093352 -0.00787" quat="-2.59734e-06 2.59735e-06 -0.707108 0.707105"/>
+                      <body name="left_fr3v2_link1_accelerometer_bottom" pos="0.01974 -0.08975 0.00155" quat="0.499998 -0.5 0.5 0.500002"/>
+                      <body name="left_fr3v2_link2" quat="0.707107 -0.707107 0 0">
+                        <inertial pos="0.004541 -0.180691 -0.010479" quat="0.644329 0.758803 -0.0323054 0.0895283" mass="2.2375" diaginertia="0.0192001 0.0173406 0.0052593"/>
+                        <joint name="left_fr3v2_joint2" range="-1.83609 1.83609" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                        <geom name="left_fr3v2_link2_collision" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link2"/>
+                        <body name="left_fr3v2_link2_accelerometer_top" pos="0.017403 -0.11515 0.00787" quat="-2.59734e-06 -2.59735e-06 0.707108 0.707105"/>
+                        <body name="left_fr3v2_link2_accelerometer_bottom" pos="0.019737 -0.11875 -0.00155" quat="0.499998 0.5 -0.5 0.500002"/>
+                        <body name="left_fr3v2_link3" pos="0 -0.316 0" quat="0.707107 0.707107 0 0">
+                          <inertial pos="0.08254 0.019082 0.042027" quat="0.877348 -0.0280595 -0.265819 0.398514" mass="2.19308" diaginertia="0.0146052 0.0104212 0.00447362"/>
+                          <joint name="left_fr3v2_joint3" range="-2.90074 2.90074" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                          <geom name="left_fr3v2_link3_collision" pos="-7.07767e-16 -4.02456e-16 6.38378e-16" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link3"/>
+                          <body name="left_fr3v2_link3_accelerometer_top" pos="0.065099 0.077352 -0.00787" quat="0.707105 -0.707108 0 0"/>
+                          <body name="left_fr3v2_link3_accelerometer_bottom" pos="0.062769 0.073756 0.00155" quat="0.499998 0.5 0.5 -0.500002"/>
+                          <body name="left_fr3v2_link4" pos="0.0825 0 0" quat="0.707107 0.707107 0 0">
+                            <inertial pos="-0.087533 0.096335 0.01012" quat="0.725019 0.567552 -0.379628 -0.0900829" mass="2.18154" diaginertia="0.0126388 0.00973606 0.00442618"/>
+                            <joint name="left_fr3v2_joint4" range="-3.07702 -0.116937" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                            <geom name="left_fr3v2_link4_collision" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link4"/>
+                            <body name="left_fr3v2_link4_accelerometer_top" pos="-0.0651 0.046152 -0.00787" quat="-2.59734e-06 2.59735e-06 0.707108 -0.707105"/>
+                            <body name="left_fr3v2_link4_accelerometer_bottom" pos="-0.062775 0.049753 0.00155" quat="0.499998 -0.5 0.5 0.500002"/>
+                            <body name="left_fr3v2_link5" pos="-0.0825 0.384 0" quat="0.707107 -0.707107 0 0">
+                              <inertial pos="0.008383 0.01018 -0.053265" quat="0.993747 -0.0901363 0.0101557 0.0651102" mass="2.18688" diaginertia="0.0318998 0.0305191 0.0038801"/>
+                              <joint name="left_fr3v2_joint5" range="-2.8763 2.8763" actuatorfrcrange="-12 12" armature="0.1" damping="1"/>
+                              <geom name="left_fr3v2_link5_collision" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link5"/>
+                              <body name="left_fr3v2_link5_accelerometer_top" pos="-0.017363 0.085872 -0.00795" quat="0.707105 -0.707108 0 0"/>
+                              <body name="left_fr3v2_link5_accelerometer_bottom" pos="-0.019742 0.082275 0.00146" quat="0.499998 0.5 0.5 -0.500002"/>
+                              <body name="left_fr3v2_link6" quat="0.707107 0.707107 0 0">
+                                <inertial pos="0.070391 -0.016074 -0.035025" quat="-0.141552 0.574736 0.130817 0.795317" mass="1.57968" diaginertia="0.0047496 0.0041461 0.0024043"/>
+                                <joint name="left_fr3v2_joint6" range="0.439823 4.62163" actuatorfrcrange="-12 12" armature="0.1" damping="1"/>
+                                <geom name="left_fr3v2_link6_collision" pos="-1.04083e-15 -1.59595e-16 -1.31839e-16" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link6"/>
+                                <body name="left_fr3v2_link7" pos="0.088 0 0" quat="0.707107 0.707107 0 0">
+                                  <inertial pos="-0.009108 0.018151 0.064946" quat="0.70836 0.00347422 0.0424738 0.704564" mass="0.694841" diaginertia="0.00110022 0.000899844 0.000699938"/>
+                                  <joint name="left_fr3v2_joint7" range="-3.05083 3.05083" actuatorfrcrange="-12 12" armature="0.1" damping="1"/>
+                                  <geom name="left_fr3v2_link7_collision" pos="-9.02056e-17 -8.67362e-17 -7.49401e-16" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link7"/>
+                                  <body name="left_fr3v2_link8" pos="0 0 0.107">
+                                    <site name="left_flange" size="0.01" rgba="1 0.3 0.1 1"/>
+                                    <body name="left_fr3v2_hand" quat="0.92388 0 0 -0.382683">
+                                      <inertial pos="-3.76e-05 0.0119128 0.020726" quat="0.702181 0.711999 0 0" mass="0.6544" diaginertia="0.00186 0.00174028 0.000299722"/>
+                                      <geom name="left_fr3v2_hand_collision" quat="1 0 0 0" type="mesh" contype="2" conaffinity="5" rgba="0.92 0.92 0.92 1" mesh="franka_hand_white_hand"/>
+                                      <camera name="cam_left_wrist" quat="0 0.707107 0.707107 0" pos="0.065 0 0.02" fovy="58"/>
+                                      <body name="left_fr3v2_hand_tcp" pos="0 0 0.1034"/>
+                                      <body name="left_fr3v2_leftfinger" pos="0 0 0.0584">
+                                        <inertial pos="0 0.015285 0.0219675" quat="0.705067 -0.0536699 0.0536699 0.705067" mass="0.0291" diaginertia="8.69232e-06 8.49e-06 1.60768e-06"/>
+                                        <joint name="left_fr3v2_finger_joint1" type="slide" range="0 0.04" actuatorfrcrange="-100 100" armature="0.01" damping="0.3" axis="0 1 0"/>
+                                        <geom size="0.011 0.0075 0.01" pos="0 0.0185 0.011" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.011 0.0044 0.0019" pos="0 0.0068 0.0022" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0035 0.01175" pos="0 0.0159 0.02835" quat="0.965926 0.258819 0 0" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0076 0.00925" pos="0 0.00758 0.04525" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                      </body>
+                                      <body name="left_fr3v2_rightfinger" pos="0 0 0.0584" quat="0 0 0 1">
+                                        <inertial pos="0 0.015285 0.0219675" quat="0.705067 -0.0536699 0.0536699 0.705067" mass="0.0291" diaginertia="8.69232e-06 8.49e-06 1.60768e-06"/>
+                                        <joint name="left_fr3v2_finger_joint2" type="slide" range="0 0.04" actuatorfrcrange="-100 100" armature="0.01" damping="0.3" axis="0 1 0"/>
+                                        <geom size="0.011 0.0075 0.01" pos="0 0.0185 0.011" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.011 0.0044 0.0019" pos="0 0.0068 0.0022" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0035 0.01175" pos="0 0.0159 0.02835" quat="0 0 -0.258819 0.965926" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0076 0.00925" pos="0 0.00758 0.04525" type="box" contype="2" conaffinity="5" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                      </body>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+              <body name="fr3_duo_mount_right" pos="0 -0.05018 0" quat="0.865807 0.436878 0.0222879 0.242939">
+                <body name="right_base">
+                  <body name="right_fr3v2_link0">
+                    <inertial pos="-0.0172 0.0004 0.0745" quat="0.661377 -0.250161 -0.250161 0.661377" mass="2.3966" diaginertia="0.0115 0.0107656 0.00673444"/>
+                    <geom name="right_fr3v2_link0_collision" pos="5.06539e-16 4.06576e-18 -9.85323e-16" quat="1 0 0 0" type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="fr3v2_link0"/>
+                    <body name="right_fr3v2_link0_accelerometer_top" pos="-0.017402 -0.007872 0.04715" quat="-3.67321e-06 1 0 0"/>
+                    <body name="right_fr3v2_link0_accelerometer_bottom" pos="-0.019739 0.0015506 0.05075" quat="0.707105 0 0 -0.707108"/>
+                    <body name="right_fr3v2_link1" pos="0 0 0.333">
+                      <inertial pos="-0.00458 0.027016 -0.0618" quat="0.989811 0.110789 0.00992124 0.0888925" mass="2.4377" diaginertia="0.0233003 0.0222611 0.00463865"/>
+                      <joint name="right_fr3v2_joint1" range="-2.90074 2.90074" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                      <geom name="right_fr3v2_link1_collision" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link1"/>
+                      <body name="right_fr3v2_link1_accelerometer_top" pos="0.017402 -0.093352 -0.00787" quat="-2.59734e-06 2.59735e-06 -0.707108 0.707105"/>
+                      <body name="right_fr3v2_link1_accelerometer_bottom" pos="0.01974 -0.08975 0.00155" quat="0.499998 -0.5 0.5 0.500002"/>
+                      <body name="right_fr3v2_link2" quat="0.707107 -0.707107 0 0">
+                        <inertial pos="0.004541 -0.180691 -0.010479" quat="0.644329 0.758803 -0.0323054 0.0895283" mass="2.2375" diaginertia="0.0192001 0.0173406 0.0052593"/>
+                        <joint name="right_fr3v2_joint2" range="-1.83609 1.83609" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                        <geom name="right_fr3v2_link2_collision" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link2"/>
+                        <body name="right_fr3v2_link2_accelerometer_top" pos="0.017403 -0.11515 0.00787" quat="-2.59734e-06 -2.59735e-06 0.707108 0.707105"/>
+                        <body name="right_fr3v2_link2_accelerometer_bottom" pos="0.019737 -0.11875 -0.00155" quat="0.499998 0.5 -0.5 0.500002"/>
+                        <body name="right_fr3v2_link3" pos="0 -0.316 0" quat="0.707107 0.707107 0 0">
+                          <inertial pos="0.08254 0.019082 0.042027" quat="0.877348 -0.0280595 -0.265819 0.398514" mass="2.19308" diaginertia="0.0146052 0.0104212 0.00447362"/>
+                          <joint name="right_fr3v2_joint3" range="-2.90074 2.90074" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                          <geom name="right_fr3v2_link3_collision" pos="-7.07767e-16 -4.02456e-16 6.38378e-16" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link3"/>
+                          <body name="right_fr3v2_link3_accelerometer_top" pos="0.065099 0.077352 -0.00787" quat="0.707105 -0.707108 0 0"/>
+                          <body name="right_fr3v2_link3_accelerometer_bottom" pos="0.062769 0.073756 0.00155" quat="0.499998 0.5 0.5 -0.500002"/>
+                          <body name="right_fr3v2_link4" pos="0.0825 0 0" quat="0.707107 0.707107 0 0">
+                            <inertial pos="-0.087533 0.096335 0.01012" quat="0.725019 0.567552 -0.379628 -0.0900829" mass="2.18154" diaginertia="0.0126388 0.00973606 0.00442618"/>
+                            <joint name="right_fr3v2_joint4" range="-3.07702 -0.116937" actuatorfrcrange="-87 87" armature="0.1" damping="1"/>
+                            <geom name="right_fr3v2_link4_collision" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link4"/>
+                            <body name="right_fr3v2_link4_accelerometer_top" pos="-0.0651 0.046152 -0.00787" quat="-2.59734e-06 2.59735e-06 0.707108 -0.707105"/>
+                            <body name="right_fr3v2_link4_accelerometer_bottom" pos="-0.062775 0.049753 0.00155" quat="0.499998 -0.5 0.5 0.500002"/>
+                            <body name="right_fr3v2_link5" pos="-0.0825 0.384 0" quat="0.707107 -0.707107 0 0">
+                              <inertial pos="0.008383 0.01018 -0.053265" quat="0.993747 -0.0901363 0.0101557 0.0651102" mass="2.18688" diaginertia="0.0318998 0.0305191 0.0038801"/>
+                              <joint name="right_fr3v2_joint5" range="-2.8763 2.8763" actuatorfrcrange="-12 12" armature="0.1" damping="1"/>
+                              <geom name="right_fr3v2_link5_collision" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link5"/>
+                              <body name="right_fr3v2_link5_accelerometer_top" pos="-0.017363 0.085872 -0.00795" quat="0.707105 -0.707108 0 0"/>
+                              <body name="right_fr3v2_link5_accelerometer_bottom" pos="-0.019742 0.082275 0.00146" quat="0.499998 0.5 0.5 -0.500002"/>
+                              <body name="right_fr3v2_link6" quat="0.707107 0.707107 0 0">
+                                <inertial pos="0.070391 -0.016074 -0.035025" quat="-0.141552 0.574736 0.130817 0.795317" mass="1.57968" diaginertia="0.0047496 0.0041461 0.0024043"/>
+                                <joint name="right_fr3v2_joint6" range="0.439823 4.62163" actuatorfrcrange="-12 12" armature="0.1" damping="1"/>
+                                <geom name="right_fr3v2_link6_collision" pos="-1.04083e-15 -1.59595e-16 -1.31839e-16" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link6"/>
+                                <body name="right_fr3v2_link7" pos="0.088 0 0" quat="0.707107 0.707107 0 0">
+                                  <inertial pos="-0.009108 0.018151 0.064946" quat="0.70836 0.00347422 0.0424738 0.704564" mass="0.694841" diaginertia="0.00110022 0.000899844 0.000699938"/>
+                                  <joint name="right_fr3v2_joint7" range="-3.05083 3.05083" actuatorfrcrange="-12 12" armature="0.1" damping="1"/>
+                                  <geom name="right_fr3v2_link7_collision" pos="-9.02056e-17 -8.67362e-17 -7.49401e-16" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="fr3v2_link7"/>
+                                  <body name="right_fr3v2_link8" pos="0 0 0.107">
+                                    <site name="right_flange" size="0.01" rgba="1 0.3 0.1 1"/>
+                                    <body name="right_fr3v2_hand" quat="0.92388 0 0 -0.382683">
+                                      <inertial pos="-3.76e-05 0.0119128 0.020726" quat="0.702181 0.711999 0 0" mass="0.6544" diaginertia="0.00186 0.00174028 0.000299722"/>
+                                      <geom name="right_fr3v2_hand_collision" quat="1 0 0 0" type="mesh" contype="4" conaffinity="3" rgba="0.92 0.92 0.92 1" mesh="franka_hand_white_hand"/>
+                                      <camera name="cam_right_wrist" quat="0 0.707107 0.707107 0" pos="0.065 0 0.02" fovy="58"/>
+                                      <body name="right_fr3v2_hand_tcp" pos="0 0 0.1034"/>
+                                      <body name="right_fr3v2_leftfinger" pos="0 0 0.0584">
+                                        <inertial pos="0 0.015285 0.0219675" quat="0.705067 -0.0536699 0.0536699 0.705067" mass="0.0291" diaginertia="8.69232e-06 8.49e-06 1.60768e-06"/>
+                                        <joint name="right_fr3v2_finger_joint1" type="slide" range="0 0.04" actuatorfrcrange="-100 100" armature="0.01" damping="0.3" axis="0 1 0"/>
+                                        <geom size="0.011 0.0075 0.01" pos="0 0.0185 0.011" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.011 0.0044 0.0019" pos="0 0.0068 0.0022" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0035 0.01175" pos="0 0.0159 0.02835" quat="0.965926 0.258819 0 0" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0076 0.00925" pos="0 0.00758 0.04525" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                      </body>
+                                      <body name="right_fr3v2_rightfinger" pos="0 0 0.0584" quat="0 0 0 1">
+                                        <inertial pos="0 0.015285 0.0219675" quat="0.705067 -0.0536699 0.0536699 0.705067" mass="0.0291" diaginertia="8.69232e-06 8.49e-06 1.60768e-06"/>
+                                        <joint name="right_fr3v2_finger_joint2" type="slide" range="0 0.04" actuatorfrcrange="-100 100" armature="0.01" damping="0.3" axis="0 1 0"/>
+                                        <geom size="0.011 0.0075 0.01" pos="0 0.0185 0.011" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.011 0.0044 0.0019" pos="0 0.0068 0.0022" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0035 0.01175" pos="0 0.0159 0.02835" quat="0 0 -0.258819 0.965926" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                        <geom size="0.00875 0.0076 0.00925" pos="0 0.00758 0.04525" type="box" contype="4" conaffinity="3" condim="4" friction="1.5 0.02 0.001" rgba="0.15 0.15 0.15 1"/>
+                                      </body>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+            <body name="head_link" pos="0 0 0.167">
+              <inertial pos="0 0 0" quat="0.528325 -0.0289488 -0.0065557 0.848523" mass="0.350865" diaginertia="0.00308057 0.00301706 0.000150319"/>
+              <geom type="mesh" contype="8" conaffinity="0" rgba="0.35 0.37 0.4 1" mesh="franka_head_v0_2_franka_head"/>
+              <body name="head_camera_mounting_point" pos="0.0424638 -0.014113 0.223526" quat="0.93667 0 0.350214 0">
+                <inertial pos="0 0 0" mass="0.001" diaginertia="1e-07 1e-07 1e-07"/>
+                <camera name="cam_ego" quat="-0.5 -0.5 0.5 0.5" fovy="64.199"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="srack" pos="2.6 0 0" quat="0.707107 0 0 0.707107">
+      <geom name="srack_cabinet" type="mesh" contype="0" conaffinity="0" rgba="0.7 0.71 0.7 1" mesh="srack_cabinet"/>
+      <geom name="srack_srv_low_back_panel" pos="-2.28983e-16 -9.36751e-17 -6.66134e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1" mesh="srack_srv_low_back_panel"/>
+      <geom name="srack_srv_low_body" pos="-3.90313e-18 -2.9976e-15 -9.76996e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="0.62 0.63 0.65 1" mesh="srack_srv_low_body"/>
+      <geom name="srack_srv_low_front" pos="3.98986e-17 -3.21965e-15 -5.10703e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="1 1 1 1" material="srack_front" mesh="srack_srv_low_front"/>
+      <geom name="srack_col_srv_low" size="0.3966 0.3634 0.0654" pos="0.0002 0.3757 1.1686" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_srv_mid_body" pos="0 -3.66374e-15 -1.02141e-14" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="0.62 0.63 0.65 1" mesh="srack_srv_mid_body"/>
+      <geom name="srack_srv_mid_front" pos="0 -3.9968e-15 -6.88338e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="1 1 1 1" material="srack_front" mesh="srack_srv_mid_front"/>
+      <geom name="srack_col_srv_mid" size="0.3171 0.25945 0.0554" pos="0 0.48355 1.2912" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_srv_top_back_panel" pos="-2.498e-16 -1.04083e-16 -9.99201e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1" mesh="srack_srv_top_back_panel"/>
+      <geom name="srack_srv_top_body" pos="-3.90313e-18 -2.9976e-15 -1.35447e-14" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="0.62 0.63 0.65 1" mesh="srack_srv_top_body"/>
+      <geom name="srack_srv_top_front" pos="1.33574e-16 -4.21885e-15 -9.32587e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" rgba="1 1 1 1" material="srack_front" mesh="srack_srv_top_front"/>
+      <geom name="srack_col_srv_top" size="0.3966 0.3634 0.0654" pos="0.0002 0.3757 1.6157" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_col_side_l" size="0.01 0.475 0.98" pos="-0.408 0.355 1.03" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_col_side_r" size="0.01 0.475 0.98" pos="0.38 0.355 1.03" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_col_top" size="0.404 0.475 0.02" pos="-0.014 0.355 2.04" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_col_plinth" size="0.404 0.475 0.05" pos="-0.014 0.355 0.05" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_col_door" size="0.025 0.34 0.97" pos="0.4 -0.46 1.04" type="box" conaffinity="15" rgba="0 0 0 0"/>
+      <geom name="srack_blank_front" size="0.3 0.0015 0.05" pos="0 0.747 1.45" type="box" conaffinity="15" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_aruco_front" pos="0 -3.9968e-15 -7.77156e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" material="srack_aruco_front" mesh="srack_aruco_front"/>
+      <geom name="srack_blank_rear" size="0.3 0.0015 0.05" pos="0 0.0083 1.45" type="box" conaffinity="15" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_aruco_rear" pos="0 -3.38271e-17 -7.77156e-15" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" material="srack_aruco_rear" mesh="srack_aruco_rear"/>
+      <geom name="srack_led_srv_low.sys" size="0.004 0.0015 0.004" pos="0.3 0.7426 1.214" type="box" contype="0" conaffinity="0" rgba="0.1 1 0.2 1" material="srack_led"/>
+      <geom name="srack_led_srv_low.psu" size="0.004 0.0015 0.004" pos="-0.3 0.7426 1.214" type="box" contype="0" conaffinity="0" rgba="0.1 1 0.2 1" material="srack_led"/>
+      <geom name="srack_led_srv_mid.sys" size="0.004 0.0015 0.004" pos="0.3 0.7465 1.3266" type="box" contype="0" conaffinity="0" rgba="0.1 1 0.2 1" material="srack_led"/>
+      <geom name="srack_led_srv_mid.psu" size="0.004 0.0015 0.004" pos="-0.3 0.7465 1.3266" type="box" contype="0" conaffinity="0" rgba="0.1 1 0.2 1" material="srack_led"/>
+      <geom name="srack_led_srv_top.sys" size="0.004 0.0015 0.004" pos="0.3 0.7426 1.6611" type="box" contype="0" conaffinity="0" rgba="0.1 1 0.2 1" material="srack_led"/>
+      <geom name="srack_led_srv_top.psu" size="0.004 0.0015 0.004" pos="-0.3 0.7426 1.6611" type="box" contype="0" conaffinity="0" rgba="0.1 1 0.2 1" material="srack_led"/>
+      <geom name="srack_socket_srv_low.pwr" size="0.013 0.0008 0.01" pos="-0.2 0.0159 1.1686" type="box" contype="0" conaffinity="0" rgba="0.02 0.02 0.02 1"/>
+      <geom name="srack_plug_srv_low.pwr_seated_body" size="0.011 0.0125 0.008" pos="-0.2 0.0042 1.1686" type="box" contype="0" conaffinity="0" rgba="0.05 0.05 0.05 1"/>
+      <geom name="srack_plug_srv_low.pwr_seated_c0" size="0.0035 0.01" pos="-0.2 -0.0183 1.1686" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_seated_c1" size="0.0035 0.0397" pos="-0.2 -0.0283 1.1289" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_seated_c2" size="0.0035 0.1" pos="-0.3 -0.0283 1.0892" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_loose_body" size="0.011 0.0125 0.008" pos="-0.2 -0.0078 1.1686" type="box" contype="0" conaffinity="0" group="5" rgba="0.05 0.05 0.05 1"/>
+      <geom name="srack_plug_srv_low.pwr_loose_c0" size="0.0035 0.01" pos="-0.2 -0.0303 1.1686" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_loose_c1" size="0.0035 0.0397" pos="-0.2 -0.0403 1.1289" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_loose_c2" size="0.0035 0.1" pos="-0.3 -0.0403 1.0892" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_unplugged_body" size="0.011 0.008 0.0125" pos="-0.2 -0.0333 1.0292" type="box" contype="0" conaffinity="0" group="5" rgba="0.05 0.05 0.05 1"/>
+      <geom name="srack_plug_srv_low.pwr_unplugged_c0" size="0.0035 0.02375" pos="-0.2 -0.0333 0.99295" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.pwr_unplugged_c1" size="0.0035 0.1" pos="-0.3 -0.0333 0.9692" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_socket_srv_low.eth0" size="0.0095 0.0008 0.0085" pos="0.05 0.0206 1.1686" type="box" contype="0" conaffinity="0" rgba="0.02 0.02 0.02 1"/>
+      <geom name="srack_plug_srv_low.eth0_seated_body" size="0.0075 0.0125 0.0065" pos="0.05 0.0089 1.1686" type="box" contype="0" conaffinity="0" rgba="0.1 0.35 0.85 1"/>
+      <geom name="srack_plug_srv_low.eth0_seated_c0" size="0.0035 0.01" pos="0.05 -0.0136 1.1686" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_seated_c1" size="0.0035 0.0397" pos="0.05 -0.0236 1.1289" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_seated_c2" size="0.0035 0.175" pos="0.225 -0.0236 1.0892" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_loose_body" size="0.0075 0.0125 0.0065" pos="0.05 -0.0031 1.1686" type="box" contype="0" conaffinity="0" group="5" rgba="0.1 0.35 0.85 1"/>
+      <geom name="srack_plug_srv_low.eth0_loose_c0" size="0.0035 0.01" pos="0.05 -0.0256 1.1686" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_loose_c1" size="0.0035 0.0397" pos="0.05 -0.0356 1.1289" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_loose_c2" size="0.0035 0.175" pos="0.225 -0.0356 1.0892" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_unplugged_body" size="0.0075 0.0065 0.0125" pos="0.05 -0.0286 1.0292" type="box" contype="0" conaffinity="0" group="5" rgba="0.1 0.35 0.85 1"/>
+      <geom name="srack_plug_srv_low.eth0_unplugged_c0" size="0.0035 0.02375" pos="0.05 -0.0286 0.99295" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth0_unplugged_c1" size="0.0035 0.175" pos="0.225 -0.0286 0.9692" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_socket_srv_low.eth1" size="0.0095 0.0008 0.0085" pos="0.08 0.0301 1.1686" type="box" contype="0" conaffinity="0" rgba="0.02 0.02 0.02 1"/>
+      <geom name="srack_plug_srv_low.eth1_seated_body" size="0.0075 0.0125 0.0065" pos="0.08 0.0184 1.1686" type="box" contype="0" conaffinity="0" rgba="0.95 0.8 0.15 1"/>
+      <geom name="srack_plug_srv_low.eth1_seated_c0" size="0.0035 0.01" pos="0.08 -0.0041 1.1686" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_seated_c1" size="0.0035 0.0397" pos="0.08 -0.0141 1.1289" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_seated_c2" size="0.0035 0.16" pos="0.24 -0.0141 1.0892" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_loose_body" size="0.0075 0.0125 0.0065" pos="0.08 0.0064 1.1686" type="box" contype="0" conaffinity="0" group="5" rgba="0.95 0.8 0.15 1"/>
+      <geom name="srack_plug_srv_low.eth1_loose_c0" size="0.0035 0.01" pos="0.08 -0.0161 1.1686" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_loose_c1" size="0.0035 0.0397" pos="0.08 -0.0261 1.1289" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_loose_c2" size="0.0035 0.16" pos="0.24 -0.0261 1.0892" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_unplugged_body" size="0.0075 0.0065 0.0125" pos="0.08 -0.0191 1.0292" type="box" contype="0" conaffinity="0" group="5" rgba="0.95 0.8 0.15 1"/>
+      <geom name="srack_plug_srv_low.eth1_unplugged_c0" size="0.0035 0.02375" pos="0.08 -0.0191 0.99295" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_low.eth1_unplugged_c1" size="0.0035 0.16" pos="0.24 -0.0191 0.9692" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_socket_srv_top.pwr" size="0.013 0.0008 0.01" pos="-0.2 0.0159 1.6157" type="box" contype="0" conaffinity="0" rgba="0.02 0.02 0.02 1"/>
+      <geom name="srack_plug_srv_top.pwr_seated_body" size="0.011 0.0125 0.008" pos="-0.2 0.0042 1.6157" type="box" contype="0" conaffinity="0" rgba="0.05 0.05 0.05 1"/>
+      <geom name="srack_plug_srv_top.pwr_seated_c0" size="0.0035 0.01" pos="-0.2 -0.0183 1.6157" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_seated_c1" size="0.0035 0.0397" pos="-0.2 -0.0283 1.576" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_seated_c2" size="0.0035 0.1" pos="-0.3 -0.0283 1.5363" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_loose_body" size="0.011 0.0125 0.008" pos="-0.2 -0.0078 1.6157" type="box" contype="0" conaffinity="0" group="5" rgba="0.05 0.05 0.05 1"/>
+      <geom name="srack_plug_srv_top.pwr_loose_c0" size="0.0035 0.01" pos="-0.2 -0.0303 1.6157" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_loose_c1" size="0.0035 0.0397" pos="-0.2 -0.0403 1.576" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_loose_c2" size="0.0035 0.1" pos="-0.3 -0.0403 1.5363" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_unplugged_body" size="0.011 0.008 0.0125" pos="-0.2 -0.0333 1.4763" type="box" contype="0" conaffinity="0" group="5" rgba="0.05 0.05 0.05 1"/>
+      <geom name="srack_plug_srv_top.pwr_unplugged_c0" size="0.0035 0.02375" pos="-0.2 -0.0333 1.44005" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.pwr_unplugged_c1" size="0.0035 0.1" pos="-0.3 -0.0333 1.4163" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_socket_srv_top.eth0" size="0.0095 0.0008 0.0085" pos="0.05 0.0206 1.6157" type="box" contype="0" conaffinity="0" rgba="0.02 0.02 0.02 1"/>
+      <geom name="srack_plug_srv_top.eth0_seated_body" size="0.0075 0.0125 0.0065" pos="0.05 0.0089 1.6157" type="box" contype="0" conaffinity="0" rgba="0.1 0.35 0.85 1"/>
+      <geom name="srack_plug_srv_top.eth0_seated_c0" size="0.0035 0.01" pos="0.05 -0.0136 1.6157" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_seated_c1" size="0.0035 0.0397" pos="0.05 -0.0236 1.576" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_seated_c2" size="0.0035 0.175" pos="0.225 -0.0236 1.5363" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_loose_body" size="0.0075 0.0125 0.0065" pos="0.05 -0.0031 1.6157" type="box" contype="0" conaffinity="0" group="5" rgba="0.1 0.35 0.85 1"/>
+      <geom name="srack_plug_srv_top.eth0_loose_c0" size="0.0035 0.01" pos="0.05 -0.0256 1.6157" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_loose_c1" size="0.0035 0.0397" pos="0.05 -0.0356 1.576" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_loose_c2" size="0.0035 0.175" pos="0.225 -0.0356 1.5363" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_unplugged_body" size="0.0075 0.0065 0.0125" pos="0.05 -0.0286 1.4763" type="box" contype="0" conaffinity="0" group="5" rgba="0.1 0.35 0.85 1"/>
+      <geom name="srack_plug_srv_top.eth0_unplugged_c0" size="0.0035 0.02375" pos="0.05 -0.0286 1.44005" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth0_unplugged_c1" size="0.0035 0.175" pos="0.225 -0.0286 1.4163" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_socket_srv_top.eth1" size="0.0095 0.0008 0.0085" pos="0.08 0.0301 1.6157" type="box" contype="0" conaffinity="0" rgba="0.02 0.02 0.02 1"/>
+      <geom name="srack_plug_srv_top.eth1_seated_body" size="0.0075 0.0125 0.0065" pos="0.08 0.0184 1.6157" type="box" contype="0" conaffinity="0" rgba="0.95 0.8 0.15 1"/>
+      <geom name="srack_plug_srv_top.eth1_seated_c0" size="0.0035 0.01" pos="0.08 -0.0041 1.6157" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_seated_c1" size="0.0035 0.0397" pos="0.08 -0.0141 1.576" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_seated_c2" size="0.0035 0.16" pos="0.24 -0.0141 1.5363" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_loose_body" size="0.0075 0.0125 0.0065" pos="0.08 0.0064 1.6157" type="box" contype="0" conaffinity="0" group="5" rgba="0.95 0.8 0.15 1"/>
+      <geom name="srack_plug_srv_top.eth1_loose_c0" size="0.0035 0.01" pos="0.08 -0.0161 1.6157" quat="0.707107 -0.707107 0 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_loose_c1" size="0.0035 0.0397" pos="0.08 -0.0261 1.576" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_loose_c2" size="0.0035 0.16" pos="0.24 -0.0261 1.5363" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_unplugged_body" size="0.0075 0.0065 0.0125" pos="0.08 -0.0191 1.4763" type="box" contype="0" conaffinity="0" group="5" rgba="0.95 0.8 0.15 1"/>
+      <geom name="srack_plug_srv_top.eth1_unplugged_c0" size="0.0035 0.02375" pos="0.08 -0.0191 1.44005" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <geom name="srack_plug_srv_top.eth1_unplugged_c1" size="0.0035 0.16" pos="0.24 -0.0191 1.4163" quat="0.707107 0 -0.707107 0" type="capsule" contype="0" conaffinity="0" group="5" rgba="0.06 0.06 0.065 1"/>
+      <site name="srack_origin" size="0.01" rgba="0 0 0 0"/>
+    </body>
+  </worldbody>
+
+  <equality>
+    <joint joint1="left_fr3v2_finger_joint2" joint2="left_fr3v2_finger_joint1"/>
+    <joint joint1="right_fr3v2_finger_joint2" joint2="right_fr3v2_finger_joint1"/>
+  </equality>
+
+  <actuator>
+    <general name="left_fr3v2_joint1" joint="left_fr3v2_joint1" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="left_fr3v2_joint2" joint="left_fr3v2_joint2" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="left_fr3v2_joint3" joint="left_fr3v2_joint3" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="left_fr3v2_joint4" joint="left_fr3v2_joint4" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="left_fr3v2_joint5" joint="left_fr3v2_joint5" ctrlrange="-12 12" ctrllimited="true"/>
+    <general name="left_fr3v2_joint6" joint="left_fr3v2_joint6" ctrlrange="-12 12" ctrllimited="true"/>
+    <general name="left_fr3v2_joint7" joint="left_fr3v2_joint7" ctrlrange="-12 12" ctrllimited="true"/>
+    <general name="left_gripper" joint="left_fr3v2_finger_joint1" ctrlrange="0 0.04" ctrllimited="true" forcelimited="true" forcerange="-70 70" input="pos" biastype="affine" gainprm="2000" biasprm="0 -2000 -40"/>
+    <general name="right_fr3v2_joint1" joint="right_fr3v2_joint1" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="right_fr3v2_joint2" joint="right_fr3v2_joint2" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="right_fr3v2_joint3" joint="right_fr3v2_joint3" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="right_fr3v2_joint4" joint="right_fr3v2_joint4" ctrlrange="-87 87" ctrllimited="true"/>
+    <general name="right_fr3v2_joint5" joint="right_fr3v2_joint5" ctrlrange="-12 12" ctrllimited="true"/>
+    <general name="right_fr3v2_joint6" joint="right_fr3v2_joint6" ctrlrange="-12 12" ctrllimited="true"/>
+    <general name="right_fr3v2_joint7" joint="right_fr3v2_joint7" ctrlrange="-12 12" ctrllimited="true"/>
+    <general name="right_gripper" joint="right_fr3v2_finger_joint1" ctrlrange="0 0.04" ctrllimited="true" forcelimited="true" forcerange="-70 70" input="pos" biastype="affine" gainprm="2000" biasprm="0 -2000 -40"/>
+    <general name="spine" joint="franka_spine_vertical_joint" ctrlrange="0 0.85" ctrllimited="true" input="pos" biastype="affine" gainprm="20000" biasprm="0 -20000 -2000"/>
+    <general name="base_x" joint="base_x" ctrlrange="-1 1" ctrllimited="true" input="vel" biastype="affine" gainprm="4000" biasprm="0 0 -4000"/>
+    <general name="base_y" joint="base_y" ctrlrange="-1 1" ctrllimited="true" input="vel" biastype="affine" gainprm="4000" biasprm="0 0 -4000"/>
+    <general name="base_yaw" joint="base_yaw" ctrlrange="-1 1" ctrllimited="true" input="vel" biastype="affine" gainprm="3000" biasprm="0 0 -3000"/>
+  </actuator>
+
+  <keyframe>
+    <key name="home" qpos="0 0 0 0.3 0 -0.7854 0 -2.35619 0 1.5708 0.7854 0.04 0.04 0 -0.7854 0 -2.35619 0 1.5708 0.7854 0.04 0.04"/>
+  </keyframe>
+</mujoco>
