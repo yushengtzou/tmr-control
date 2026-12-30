@@ -94,7 +94,6 @@ Mobile FR3 Duo 機器人上的電腦（Jetson，`~/tmr_ui/`）要放的程式：
 - `control/poses.json`、`control/poses.real.json`：存下來的姿勢
 - `control/certs/`：Quest 用的自簽憑證
 - `control/tools/recover`：編譯出來的執行檔
-- `sim/mjcf/assets/server_rack/`：機櫃的網格與貼圖（來自第三方的場景檔，不公開）。巡檢要用，直接複製到機器人上；沒有它 `inspect_scene.xml` 載不起來
 - `control/inspect/reports/`：巡檢報告
 
 ## 環境
